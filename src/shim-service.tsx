@@ -9,6 +9,7 @@ import { getCastByHash } from "./routes/castByHash";
 import { getCastByWarpcastUri } from "./routes/castByWarpcastUri";
 import { docs } from "./routes/docs";
 import { fu } from "./routes/f-u";
+import { hypersnapNext } from "./routes/hypersnapNext";
 import { info } from "./routes/info";
 import {
 	getReverseChronChannelFeed,
@@ -27,6 +28,7 @@ const app = new Elysia()
 	.use(cors())
 	.use(docs)
 	.use(info)
+	.use(hypersnapNext)
 	.use(stats)
 	.use(fu)
 	.use(socialContract)
