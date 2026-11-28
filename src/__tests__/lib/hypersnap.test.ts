@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, test } from "bun:test";
+import { hypersnapClientPool } from "../../lib/hypersnap-nodes";
 import {
 	getHypersnapCastByFidAndHash,
 	getHypersnapCastByHash,
@@ -238,7 +239,11 @@ describe("getHypersnapCastByHash", () => {
 		stubFetch(async () => {
 			throw new Error("connect ECONNREFUSED");
 		});
-		expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow();
+		// awaited: the pool failovers across every configured node before
+		// the failure stands, and the stub must cover the whole walk
+		await expect(
+			getHypersnapCastByHash(HASH as `0x${string}`),
+		).rejects.toThrow();
 	});
 
 	test("throws when the answer names a different cast", async () => {
@@ -251,6 +256,27 @@ describe("getHypersnapCastByHash", () => {
 		expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow(
 			/different cast/,
 		);
+	});
+
+	// The lookup travels as a path through the node pool, which puts it
+	// on whichever node is next in rotation (the pool itself is covered
+	// in hypersnap-nodes.test.ts). Which node answers is the ambient
+	// configuration's business — the assertion is that SOME pool node got
+	// the exact path.
+	test("travels as a path on the pool's node", async () => {
+		const urls: string[] = [];
+		globalThis.fetch = Object.assign(async (url: any) => {
+			urls.push(String(url));
+			return Response.json({ cast: FIXTURE }, { status: 200 });
+		}) as unknown as typeof fetch;
+
+		await getHypersnapCastByHash(HASH as `0x${string}`);
+
+		expect(urls).toHaveLength(1);
+		const path = `/v2/farcaster/cast?identifier=${HASH}&type=hash`;
+		expect(
+			hypersnapClientPool.nodes.some((node) => urls[0] === `${node}${path}`),
+		).toBe(true);
 	});
 });
 
@@ -294,7 +320,8 @@ describe("getHypersnapCastByFidAndHash", () => {
 		globalThis.fetch = Object.assign(async () => {
 			throw new Error("connect ECONNREFUSED");
 		}) as unknown as typeof fetch;
-		expect(
+		// awaited so the stub covers the pool's whole failover walk
+		await expect(
 			getHypersnapCastByFidAndHash(3854, HASH as `0x${string}`),
 		).rejects.toThrow();
 	});

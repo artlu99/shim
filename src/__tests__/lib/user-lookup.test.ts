@@ -1,4 +1,13 @@
-import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
+import {
+	afterAll,
+	afterEach,
+	describe,
+	expect,
+	mock,
+	spyOn,
+	test,
+} from "bun:test";
+import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
 import * as realRedis from "../../lib/redis";
 
 // In-memory redis so the cache legs never touch the real Upstash instance —
@@ -131,6 +140,32 @@ describe("getHaatzUserByFid", () => {
 		stubFetch(() => new Response("internal error", { status: 500 }));
 
 		expect(getHaatzUserByFid(2)).rejects.toThrow(/\[500\]/);
+	});
+
+	// One call, one node: the proofs and user-data reads are independent
+	// calls, so neither is leased to the other and each takes its own
+	// turn of the rotation (the pool itself is covered in
+	// hypersnap-nodes.test.ts).
+	test("the two reads are not leased together — each takes its own node", async () => {
+		haatzAnswer((url) =>
+			url.includes("userNameProofsByFid") ? HAATZ_PROOFS : HAATZ_USER_DATA,
+		);
+		// a plain spy: the calls still travel to the stubbed fetch
+		const poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch");
+
+		try {
+			expect(await getHaatzUserByFid(2)).toBeDefined();
+
+			expect(poolFetchSpy).toHaveBeenCalledTimes(2);
+			expect(
+				poolFetchSpy.mock.calls.map(([uri, , lease]) => [uri, lease]),
+			).toEqual([
+				["/v1/userNameProofsByFid?fid=2&reverse=true", undefined],
+				["/v1/userDataByFid?fid=2&reverse=true", undefined],
+			]);
+		} finally {
+			poolFetchSpy.mockRestore();
+		}
 	});
 });
 

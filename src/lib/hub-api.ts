@@ -1,6 +1,5 @@
 import { fetcher } from "itty-fetcher";
 import { retry, sift } from "radash";
-import { HAATZ_GATEWAY_ENDPOINT } from "../constants";
 import type { User } from "../types";
 import type { Hex } from "viem";
 import type {
@@ -13,6 +12,11 @@ import type {
 	VerificationAddAddressMessage,
 } from "./farcaster-types";
 import { getHaatzProfileByFid } from "./hypersnap";
+import {
+	gatewayFetch,
+	hypersnapGatewayPool,
+	type HypersnapNodeLease,
+} from "./hypersnap-nodes";
 import redis, { Ttl } from "./redis";
 import { isNativeFid, parseGatewayFid } from "./util";
 
@@ -68,18 +72,63 @@ const cachedFetcherGet = async <T>(uri: string, ttl: Ttl) => {
 	return res as T;
 };
 
-// The haatz node serves the same /v1 gateway surface on 443 (see
+// The haatz nodes serve the same /v1 gateway surface on 443 (see
 // constants.ts). User identity lives in both worlds under the fork — a
 // Hypersnap-only account has no crackle answer — so user hydration needs
 // the same dual-world treatment casts got. Cache keys are haatz:-prefixed:
 // the two networks disagree, and one key must not serve the other's
 // answer. Cache-leg failures degrade to uncached;
 // gateway failures THROW — the fork-aware caller owns miss-vs-outage.
-const haatz = () =>
-	fetcher({
-		base: HAATZ_GATEWAY_ENDPOINT,
-		headers: { accept: "application/json" },
-	});
+//
+// Calls travel through the node pool (lib/hypersnap-nodes.ts), one call
+// per node in rotation; a paged walk leases its node for all its pages.
+// Answers are cached by uri, not by node — they are interchangeable.
+
+// The pool failovers across nodes, which subsumes a same-node retry
+// once there is more than one node. Unset HYPERSNAP_NODES, the pool IS
+// the single-endpoint default — one node, nothing to fail over to — so
+// the snapchain retry discipline applies unchanged, as it did before the
+// pool existed.
+const withGatewayRetry = <T>(call: () => Promise<T>): Promise<T> =>
+	hypersnapGatewayPool.nodes.length > 1
+		? call()
+		: retry({ backoff: (i) => 10 ** i }, call);
+
+/**
+ * One gateway GET through the node pool. A non-ok answer throws the
+ * shape itty-fetcher throws for the crackle leg — status attached,
+ * statusText as the message, the parsed body merged on as .body —
+ * because isNameProofMiss reads .status and hubFailure prints the rest.
+ * A 2xx body that does not parse throws itty-fetcher's parse failure
+ * with the 2xx status attached, so the log keeps the [200]-vs-[4xx]
+ * tell. Reading the error body also releases the pooled connection.
+ */
+const haatzGet = async <T>(
+	uri: string,
+	lease?: HypersnapNodeLease,
+): Promise<T> => {
+	const res = await gatewayFetch(uri, lease);
+	if (!res.ok) {
+		const body = await res.text().catch(() => "");
+		let parsedBody: unknown;
+		try {
+			parsedBody = JSON.parse(body);
+		} catch {
+			// not JSON — the raw text rides along as the body
+		}
+		throw Object.assign(new Error(res.statusText), {
+			status: res.status,
+			body: parsedBody ?? body,
+		});
+	}
+	try {
+		return (await res.json()) as T;
+	} catch {
+		throw Object.assign(new Error("Failed to parse JSON"), {
+			status: res.status,
+		});
+	}
+};
 
 const cachedHaatzGet = async <T>(uri: string, ttl: Ttl) => {
 	let cacheResponse: unknown;
@@ -97,13 +146,17 @@ const cachedHaatzGet = async <T>(uri: string, ttl: Ttl) => {
 		return cacheResponse as T;
 	}
 
-	const res = await retry({ backoff: (i) => 10 ** i }, async () => {
-		try {
-			return await haatz().get<T>(uri);
-		} catch (error) {
-			throw hubFailure(uri, error);
-		}
-	});
+	// no retry wrapper of our own: with a multi-node pool, the pool has
+	// already moved on to the next node for every failure that has one,
+	// and a same-node retry on top of that would only multiply a total
+	// outage. withGatewayRetry restores the snapchain discipline for the
+	// single-node default, where there is nowhere to fail over to.
+	let res: T;
+	try {
+		res = await withGatewayRetry(() => haatzGet<T>(uri));
+	} catch (error) {
+		throw hubFailure(uri, error);
+	}
 
 	try {
 		await redis().set(`haatz:${uri}`, JSON.stringify(res), { ex: ttl });
@@ -115,7 +168,7 @@ const cachedHaatzGet = async <T>(uri: string, ttl: Ttl) => {
 		);
 	}
 
-	return res as T;
+	return res;
 };
 
 async function cachedPaginatedGet<T>(
@@ -152,12 +205,15 @@ async function cachedPaginatedGet<T>(
 
 	for (let i = 0; i < maxPages; i++) {
 		const uri = `${baseUri}${baseUri.includes("?") ? "&" : "?"}pageSize=${pageSize}${nextPageToken ? `&pageToken=${nextPageToken}` : ""}`;
-		const res = await retry({ backoff: (i) => 10 ** i }, async () => {
-			try {
-				return await getPage(uri);
-			} catch (error) {
-				throw hubFailure(uri, error);
-			}
+		// Snapchain keeps its same-host retry. Hypersnap fails over inside
+		// the node pool instead (see haatzGet) — except on the
+		// single-node default, where withGatewayRetry applies as before.
+		const res = await (
+			prefix === "hub"
+				? retry({ backoff: (i) => 10 ** i }, () => getPage(uri))
+				: withGatewayRetry(() => getPage(uri))
+		).catch((error) => {
+			throw hubFailure(uri, error);
 		});
 
 		if (res.messages.length === 0) {
@@ -224,9 +280,30 @@ async function cachedHaatzPaginatedGet<T>(
 	pageSize = 100,
 	maxPages = 10,
 ) {
+	// One node for the whole walk: each pageToken is minted by the node
+	// that answered the page before. Leased on the first page that
+	// actually travels, so a cache hit never turns the rotation.
+	let lease: HypersnapNodeLease | undefined;
+	const getPage = async (uri: string) => {
+		lease ??= hypersnapGatewayPool.lease();
+		lease.rescued = false;
+		const res = await haatzGet<PaginatedMessagesResponse<T>>(uri, lease);
+		if (res.messages.length === 0 && lease.rescued) {
+			// This page was rescued from a failed node, so the answerer did
+			// not mint the pageToken it just answered — if it is still
+			// catching up, its empty page is indistinguishable from the
+			// walk being over. That is an outage, never a dry verdict:
+			// throw so the caller falls back or retries, instead of
+			// silently sealing a short set.
+			throw new Error(
+				`gateway answered an empty page to a rescued walk for ${uri}`,
+			);
+		}
+		return res;
+	};
 	return cachedPaginatedGet<T>(
 		"haatz",
-		(uri) => haatz().get<PaginatedMessagesResponse<T>>(uri),
+		getPage,
 		baseUri,
 		ttl,
 		pageSize,

@@ -4,7 +4,8 @@
 	"scripts": {
 		"dev": "bun run --watch src/shim-service.tsx",
 		"start": "NODE_ENV=production bun --smol src/shim-service.tsx",
-		"test:coverage": "bun test --coverage --coverage-reporter=text",
+		"test": "HYPERSNAP_NODES= bun test",
+		"test:coverage": "HYPERSNAP_NODES= bun test --coverage --coverage-reporter=text",
 		"user:flush": "bun run src/scripts/flush-users.ts"
 	},
 	"dependencies": {

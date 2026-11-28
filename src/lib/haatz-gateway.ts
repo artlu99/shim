@@ -2,8 +2,6 @@ import { sift } from "radash";
 import {
 	CASTS_AND_REPLIES_DEFAULT_PAGE_SIZE,
 	FARCASTER_EPOCH,
-	HAATZ_GATEWAY_ENDPOINT,
-	HAATZ_GATEWAY_TIMEOUT_MS,
 	HTTP_FAN_OUT_BATCH_SIZE,
 	MAX_SYNC_MESSAGES,
 } from "../constants";
@@ -11,6 +9,11 @@ import type { Cast } from "../types";
 import { asCastTypeName, asChain, asFormatVersion } from "./cast-fields";
 import { collectPagedMessages } from "./paging";
 import { hydrateText } from "./hydration";
+import {
+	gatewayFetch,
+	hypersnapGatewayPool,
+	type HypersnapNodeLease,
+} from "./hypersnap-nodes";
 import { upsertCasts } from "./sqlite";
 import { mapBatch, parseGatewayFid } from "./util";
 
@@ -34,6 +37,12 @@ import { mapBatch, parseGatewayFid } from "./util";
 	(measured 2026-11-16, e.g. "fid":"4294967296") — every fid goes
 	through parseGatewayFid, which accepts both forms; a typeof-number
 	check here used to silently drop every native cast.
+
+	Every call travels through the node pool (lib/hypersnap-nodes.ts),
+	one call per node in rotation. A fid walk is the exception: it takes
+	a lease and keeps one node for all its pages, because each pageToken
+	is minted by the node that answered the page before. "The node" in
+	this file is whichever answered.
 */
 
 interface GatewayEmbed {
@@ -148,11 +157,15 @@ export const gatewayCastToCast = async (
 const isCastAdd = (message: unknown): boolean =>
 	(message as GatewayMessage)?.data?.type === "MESSAGE_TYPE_CAST_ADD";
 
-const gatewayGet = async (uri: string): Promise<unknown> => {
-	const res = await fetch(`${HAATZ_GATEWAY_ENDPOINT}${uri}`, {
-		headers: { accept: "application/json" },
-		signal: AbortSignal.timeout(HAATZ_GATEWAY_TIMEOUT_MS),
-	});
+// A walk's pages pass its lease so they stay on one node; a one-off
+// call passes none and takes the next node in rotation. The transport
+// (headers, timeout) is the shared gatewayFetch — only the error shape
+// differs from hub-api's haatzGet, because sync logs the uri.
+const gatewayGet = async (
+	uri: string,
+	lease?: HypersnapNodeLease,
+): Promise<unknown> => {
+	const res = await gatewayFetch(uri, lease);
 	if (!res.ok) {
 		throw new Error(`haatz gateway answered ${res.status} for ${uri}`);
 	}
@@ -180,8 +193,13 @@ export const getHaatzCastsByFid = async (
 		sinceTimestamp !== undefined ? sinceTimestamp - FARCASTER_EPOCH : undefined;
 	const messageCap = Math.min(Math.max(0, maxMessages), MAX_SYNC_MESSAGES);
 
+	// one node for the whole walk — its pageTokens are that node's.
+	// Leased lazily on the first page that actually travels, so a clamped
+	// walk that sends no pages never turns the rotation.
+	let lease: HypersnapNodeLease | undefined;
 	const messages = await collectPagedMessages<unknown, string>(
 		async ({ pageToken, pageSize }) => {
+			lease ??= hypersnapGatewayPool.lease();
 			const params = new URLSearchParams({
 				fid: String(fid),
 				pageSize: String(pageSize),
@@ -193,10 +211,22 @@ export const getHaatzCastsByFid = async (
 			if (pageToken) {
 				params.set("pageToken", pageToken);
 			}
-			const json = (await gatewayGet(`/v1/castsByFid?${params}`)) as
+			lease.rescued = false;
+			const json = (await gatewayGet(`/v1/castsByFid?${params}`, lease)) as
 				GatewayPage<unknown> | undefined;
+			const page = Array.isArray(json?.messages) ? json.messages : [];
+			if (page.length === 0 && lease.rescued) {
+				// the answerer did not mint the pageToken — if it is still
+				// catching up, its empty page is indistinguishable from the
+				// walk being over. That is an outage, never a dry verdict:
+				// throw so the sync fails loudly instead of sealing a short
+				// watermark.
+				throw new Error(
+					`gateway answered an empty page to a rescued walk for fid ${fid}`,
+				);
+			}
 			return {
-				messages: Array.isArray(json?.messages) ? json.messages : [],
+				messages: page,
 				nextPageToken:
 					typeof json?.nextPageToken === "string" && json.nextPageToken !== ""
 						? json.nextPageToken

@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
 import * as hubApi from "../../lib/hub-api";
 import * as sqlite from "../../lib/sqlite";
 
@@ -57,6 +58,8 @@ const { gatewayCastToCast, getHaatzCastsByFid, getHaatzChannelFeed } =
 let upsertSpy: ReturnType<typeof spyOn>;
 let hydrateSpy: ReturnType<typeof spyOn>;
 let addressSpy: ReturnType<typeof spyOn>;
+let leaseSpy: ReturnType<typeof spyOn>;
+let poolFetchSpy: ReturnType<typeof spyOn>;
 
 afterEach(() => {
 	// only the spies this file's tests actually stubbed exist — a restoring
@@ -64,6 +67,8 @@ afterEach(() => {
 	upsertSpy?.mockRestore();
 	hydrateSpy?.mockRestore();
 	addressSpy?.mockRestore();
+	leaseSpy?.mockRestore();
+	poolFetchSpy?.mockRestore();
 	globalThis.fetch = originalFetch;
 });
 
@@ -251,6 +256,84 @@ describe("getHaatzCastsByFid", () => {
 	});
 });
 
+// Node rotation, at the call site: the pool itself is covered in
+// hypersnap-nodes.test.ts — what matters here is how the walk uses it.
+// The pool hands out leases in turn (two fake nodes here) and answers
+// from a url-keyed responder; every call is recorded with the node the
+// caller asked for, so a page that wandered shows up in the list.
+const stubRotation = (answer: (call: number) => unknown) => {
+	const picks = ["https://n1.example", "https://n2.example"];
+	let picked = 0;
+	let calls = 0;
+	leaseSpy = spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
+		node: picks[picked++] ?? picks[0]!,
+	}));
+	const asked: string[] = [];
+	poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch").mockImplementation(
+		async (uri: string, _init, lease) => {
+			asked.push(`${lease?.node ?? "(unleased)"}${uri}`);
+			calls += 1;
+			return Response.json(answer(calls));
+		},
+	);
+	return asked;
+};
+
+describe("getHaatzCastsByFid: node rotation", () => {
+	test("a walk holds one node for all its pages; the next walk takes the next node", async () => {
+		stubHydration();
+		// page 1 of each walk carries a token, page 2 ends it
+		const asked = stubRotation((call) =>
+			call % 2 === 1
+				? { messages: [ADD_MESSAGE], nextPageToken: "tok" }
+				: { messages: [ADD_MESSAGE], nextPageToken: "" },
+		);
+
+		await getHaatzCastsByFid(3854, 100);
+		await getHaatzCastsByFid(3854, 100);
+
+		// collectPagedMessages shrinks each request to what is left of the
+		// cap, so page 2 asks for one fewer — the walk is still one node's
+		const first = "/v1/castsByFid?fid=3854&pageSize=100&reverse=true";
+		const second = "/v1/castsByFid?fid=3854&pageSize=99&reverse=true";
+		expect(asked).toEqual([
+			`https://n1.example${first}`,
+			`https://n1.example${second}&pageToken=tok`,
+			`https://n2.example${first}`,
+			`https://n2.example${second}&pageToken=tok`,
+		]);
+	});
+
+	// the pool rescued this page from a failed node, so the answerer did
+	// not mint the pageToken: if it is still catching up, its empty page
+	// is indistinguishable from the walk being over — an outage, thrown,
+	// never a silent short walk
+	test("an empty page from a rescued lease is an outage, never a dry walk", async () => {
+		stubHydration();
+		const picks = ["https://n1.example", "https://n2.example"];
+		let picked = 0;
+		leaseSpy = spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
+			node: picks[picked++] ?? picks[0]!,
+		}));
+		const asked: string[] = [];
+		poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch").mockImplementation(
+			async (uri: string, _init, lease) => {
+				asked.push(`${lease?.node ?? "(unleased)"}${uri}`);
+				// the pool's hop, emulated: the call fails over from n1 to n2
+				// and the rescue is marked on the lease
+				if (lease && lease.node === picks[0]) {
+					lease.node = picks[1]!;
+					lease.rescued = true;
+				}
+				return Response.json({ messages: [], nextPageToken: "" });
+			},
+		);
+
+		await expect(getHaatzCastsByFid(3854, 100)).rejects.toThrow(/rescued walk/);
+		expect(asked).toHaveLength(1);
+	});
+});
+
 describe("getHaatzChannelFeed", () => {
 	test("answers one page and always upserts", async () => {
 		stubHydration();
@@ -271,5 +354,24 @@ describe("getHaatzChannelFeed", () => {
 		expect(upsertSpy).toHaveBeenCalled();
 		expect(urls[0]).toContain("/v1/castsByParent?url=");
 		expect(urls[0]).toContain("pageSize=3");
+	});
+
+	test("a one-off page is not leased — it takes the next node in rotation", async () => {
+		stubHydration();
+		// a feed always upserts — keep the fixture out of the real store
+		upsertSpy = spyOn(sqlite, "upsertCasts").mockImplementation(async () => 0);
+		const asked = stubRotation(() => ({
+			messages: [ADD_MESSAGE],
+			nextPageToken: "",
+		}));
+
+		await getHaatzChannelFeed("https://warpcast.com/~/channel/india", 3);
+
+		// both the lease and the fetch were the pool's to make: a feed
+		// asks for no lease, so nothing of it is pinned to another call
+		expect(leaseSpy).not.toHaveBeenCalled();
+		expect(asked).toEqual([
+			"(unleased)/v1/castsByParent?url=https%3A%2F%2Fwarpcast.com%2F%7E%2Fchannel%2Findia&pageSize=3&reverse=true",
+		]);
 	});
 });

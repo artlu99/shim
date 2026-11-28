@@ -1,6 +1,7 @@
-import { HYPERSNAP_API_ENDPOINT, HYPERSNAP_TIMEOUT_MS } from "../constants";
+import { HYPERSNAP_TIMEOUT_MS } from "../constants";
 import type { Cast } from "../types";
 import { asChain, asFormatVersion } from "./cast-fields";
+import { hypersnapClientPool } from "./hypersnap-nodes";
 import redis, { Ttl } from "./redis";
 import { parseGatewayFid } from "./util";
 
@@ -16,6 +17,10 @@ import { parseGatewayFid } from "./util";
 	The node indexes the chain, so its 404 is an authoritative miss; a
 	transport failure or malformed 200 is an outage, never a verdict — those
 	throw, and the route answers 503.
+
+	Every call travels through the node pool (lib/hypersnap-nodes.ts): one
+	call, one node, the next one in rotation. "The node" here is whichever
+	answered; its verdict means the same from any of them.
 */
 
 interface HypersnapEmbed {
@@ -242,10 +247,10 @@ export const getHypersnapCastByHash = async (
 		console.error("Ignoring a poisoned hypersnap cast cache entry:", hash);
 	}
 
-	const url = `${HYPERSNAP_API_ENDPOINT}/v2/farcaster/cast?identifier=${hash}&type=hash`;
-	const res = await fetch(url, {
-		signal: AbortSignal.timeout(HYPERSNAP_TIMEOUT_MS),
-	});
+	const res = await hypersnapClientPool.fetch(
+		`/v2/farcaster/cast?identifier=${hash}&type=hash`,
+		{ timeoutMs: HYPERSNAP_TIMEOUT_MS },
+	);
 	if (res.status === 404) {
 		try {
 			await redis().set(cacheKey, HYPERSNAP_404, { ex: Ttl.SHORT });
@@ -352,9 +357,8 @@ export const getHaatzProfileByFid = async (
 		}
 	}
 
-	const url = `${HYPERSNAP_API_ENDPOINT}/v2/farcaster/user?fid=${fid}`;
-	const res = await fetch(url, {
-		signal: AbortSignal.timeout(HYPERSNAP_TIMEOUT_MS),
+	const res = await hypersnapClientPool.fetch(`/v2/farcaster/user?fid=${fid}`, {
+		timeoutMs: HYPERSNAP_TIMEOUT_MS,
 	});
 	if (!res.ok) {
 		throw new Error(`Hypersnap answered ${res.status} for user ${fid}`);

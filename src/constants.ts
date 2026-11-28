@@ -78,6 +78,11 @@ export const REMEMBERED_USER_MAX_ENTRIES = 512;
 // only open network source of hash-only cast resolution — canonical
 // Snapchain is keyed fid + hash everywhere, because the protocol's message
 // key is (fid, hash). /h falls back to it on a local-index miss.
+//
+// Both endpoints below are the single-node fallbacks. HYPERSNAP_NODES
+// (comma-separated base URLs, read in lib/hypersnap-nodes.ts) replaces
+// both with one pool that every Hypersnap call rotates through,
+// DNS-round-robin style; these apply only while it is unset.
 export const HYPERSNAP_API_ENDPOINT =
 	process.env.HYPERSNAP_API_ENDPOINT || "https://haatz.quilibrium.com";
 export const HYPERSNAP_TIMEOUT_MS = 10_000;
