@@ -185,6 +185,16 @@ describe("GET /hypersnap/next?n=K", () => {
 		expect(explicit.res.headers.get("cache-control")).toBe(
 			absent.res.headers.get("cache-control"),
 		);
+		// the freeze is BYTE-level, so the pin must be too: parsed-JSON
+		// equality would survive a refactor that changes wire encoding
+		// (trailing newline, spacing) — the helpers above consume the
+		// body as JSON, so this one request reads the raw text
+		const raw = await createHypersnapNext([
+			"https://a",
+			"https://b",
+			"https://c",
+		]).handle(new Request("http://localhost/hypersnap/next"));
+		expect(await raw.text()).toBe('{"node":"https://a"}');
 	});
 
 	it("junk n answers the loud 400 and burns no cursor slots", async () => {
