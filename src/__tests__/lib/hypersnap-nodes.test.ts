@@ -7,10 +7,10 @@ import {
 	parseHypersnapNodes,
 } from "../../lib/hypersnap-nodes";
 
-// seven nodes, as the fleet will run them
-const SEVEN = Array.from({ length: 7 }, (_, i) => `https://n${i + 1}.example`);
+// ten nodes, as the fleet will run them
+const TEN = Array.from({ length: 10 }, (_, i) => `https://n${i + 1}.example`);
 const host = (node: string) => new URL(node).host;
-const SEVEN_HOSTS = SEVEN.map(host);
+const TEN_HOSTS = TEN.map(host);
 
 const originalFetch = globalThis.fetch;
 
@@ -116,8 +116,8 @@ describe("parseHypersnapNodes", () => {
 		).toEqual(["https://a.example", "https://b.example", "https://c.example"]);
 	});
 
-	test("keeps seven nodes in configured order — that order is the rotation", () => {
-		expect(parseHypersnapNodes(SEVEN.join(",")).nodes).toEqual(SEVEN);
+	test("keeps ten nodes in configured order — that order is the rotation", () => {
+		expect(parseHypersnapNodes(TEN.join(",")).nodes).toEqual(TEN);
 	});
 
 	test("drops duplicates and empty entries", () => {
@@ -163,19 +163,19 @@ describe("the configured pools", () => {
 	});
 
 	test("HYPERSNAP_NODES is one pool for both surfaces", () => {
-		const pools = poolsIn({ HYPERSNAP_NODES: SEVEN.join(",") });
-		expect(pools.client).toEqual(SEVEN);
-		expect(pools.gateway).toEqual(SEVEN);
+		const pools = poolsIn({ HYPERSNAP_NODES: TEN.join(",") });
+		expect(pools.client).toEqual(TEN);
+		expect(pools.gateway).toEqual(TEN);
 	});
 
 	test("HYPERSNAP_NODES replaces the single-endpoint variables", () => {
 		const pools = poolsIn({
-			HYPERSNAP_NODES: SEVEN.join(","),
+			HYPERSNAP_NODES: TEN.join(","),
 			HYPERSNAP_API_ENDPOINT: "https://old-v2.example",
 			HAATZ_GATEWAY_ENDPOINT: "https://old-v1.example",
 		});
-		expect(pools.client).toEqual(SEVEN);
-		expect(pools.gateway).toEqual(SEVEN);
+		expect(pools.client).toEqual(TEN);
+		expect(pools.gateway).toEqual(TEN);
 	});
 
 	test("without HYPERSNAP_NODES the single-endpoint variables still apply", () => {
@@ -211,21 +211,21 @@ describe("createHypersnapNodePool: rotation", () => {
 	});
 
 	test("hands the nodes out in order and wraps — the round robin", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(ok);
-		for (let i = 0; i < 15; i++) {
+		for (let i = 0; i < 21; i++) {
 			await pool.fetch("/v1/x", { timeoutMs: 1000 });
 		}
 		expect(hosts(attempts)).toEqual([
-			...SEVEN_HOSTS,
-			...SEVEN_HOSTS,
-			SEVEN_HOSTS[0],
+			...TEN_HOSTS,
+			...TEN_HOSTS,
+			TEN_HOSTS[0],
 		]);
 	});
 
 	test("two pools keep separate rotations", async () => {
-		const a = createHypersnapNodePool(SEVEN);
-		const b = createHypersnapNodePool(SEVEN);
+		const a = createHypersnapNodePool(TEN);
+		const b = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(ok);
 		await a.fetch("/v1/a", { timeoutMs: 1000 });
 		await b.fetch("/v1/b", { timeoutMs: 1000 });
@@ -234,7 +234,7 @@ describe("createHypersnapNodePool: rotation", () => {
 	});
 
 	test("each call sends its uri to its node, with the caller's headers and a deadline", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(ok);
 		await pool.fetch("/v1/castsByFid?fid=3&pageSize=500", {
 			headers: { accept: "application/json" },
@@ -249,7 +249,7 @@ describe("createHypersnapNodePool: rotation", () => {
 	});
 
 	test("a uri is a path on the node — never a URL of its own", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(ok);
 		await expect(
 			pool.fetch("https://elsewhere.example/v1/x", { timeoutMs: 1000 }),
@@ -282,9 +282,9 @@ describe("gatewayFetch", () => {
 
 describe("createHypersnapNodePool: failover", () => {
 	test("a transport failure is retried on the next node", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch((attempt) =>
-			isNode(attempt, SEVEN[0]!) ? refused() : ok(),
+			isNode(attempt, TEN[0]!) ? refused() : ok(),
 		);
 		await quietly(async () => {
 			const res = await pool.fetch("/v1/x", { timeoutMs: 1000 });
@@ -294,10 +294,10 @@ describe("createHypersnapNodePool: failover", () => {
 	});
 
 	test("a failover does not turn the rotation", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		let sick = true;
 		const attempts = stubFetch((attempt) =>
-			sick && isNode(attempt, SEVEN[0]!) ? refused() : ok(),
+			sick && isNode(attempt, TEN[0]!) ? refused() : ok(),
 		);
 		await quietly(async () => {
 			await pool.fetch("/v1/x", { timeoutMs: 1000 });
@@ -310,10 +310,10 @@ describe("createHypersnapNodePool: failover", () => {
 	});
 
 	test("a 5xx is retried on the next node, releasing the failed body", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		let released = false;
 		const attempts = stubFetch((attempt) => {
-			if (!isNode(attempt, SEVEN[0]!)) return ok();
+			if (!isNode(attempt, TEN[0]!)) return ok();
 			return new Response(
 				new ReadableStream({
 					pull: (controller) =>
@@ -334,7 +334,7 @@ describe("createHypersnapNodePool: failover", () => {
 	});
 
 	test("a 4xx is an answer — no other node is asked", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(() =>
 			Response.json({ error: "not found" }, { status: 404 }),
 		);
@@ -345,9 +345,9 @@ describe("createHypersnapNodePool: failover", () => {
 
 	test("429 and 408 beg a retry — the next node is asked", async () => {
 		for (const status of [429, 408]) {
-			const pool = createHypersnapNodePool(SEVEN);
+			const pool = createHypersnapNodePool(TEN);
 			const attempts = stubFetch((attempt) =>
-				isNode(attempt, SEVEN[0]!)
+				isNode(attempt, TEN[0]!)
 					? new Response("slow down", { status })
 					: ok(),
 			);
@@ -365,7 +365,7 @@ describe("createHypersnapNodePool: failover", () => {
 		try {
 			const secret = "https://ops:hunter2@secret.example";
 			stubFetch((attempt) => (isNode(attempt, secret) ? refused() : ok()));
-			const failover = createHypersnapNodePool([secret, SEVEN[1]!]);
+			const failover = createHypersnapNodePool([secret, TEN[1]!]);
 			await failover.fetch("/v1/x", { timeoutMs: 1000 });
 			const printed = log.mock.calls.map((c) => c.join(" ")).join("\n");
 			expect(printed).toContain("https://secret.example");
@@ -385,21 +385,21 @@ describe("createHypersnapNodePool: failover", () => {
 	});
 
 	test("every node failing by transport rejects with the last failure", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(refused);
 		const error = await quietly(() =>
 			pool.fetch("/v1/x", { timeoutMs: 1000 }).catch((e: unknown) => e),
 		);
 		expect(error).toBeInstanceOf(Error);
 		expect((error as Error).message).toBe(
-			"Hypersnap node https://n7.example failed for /v1/x: connect ECONNREFUSED",
+			"Hypersnap node https://n10.example failed for /v1/x: connect ECONNREFUSED",
 		);
 		expect((error as Error & { cause?: unknown }).cause).toBeInstanceOf(Error);
-		expect(hosts(attempts)).toEqual(SEVEN_HOSTS);
+		expect(hosts(attempts)).toEqual(TEN_HOSTS);
 	});
 
 	test("every node answering 5xx resolves with the last answer, for the caller to map", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(
 			() => new Response("bad gateway", { status: 502 }),
 		);
@@ -407,13 +407,13 @@ describe("createHypersnapNodePool: failover", () => {
 		expect(res.status).toBe(502);
 		// the last body is left intact for the caller
 		expect(await res.text()).toBe("bad gateway");
-		expect(hosts(attempts)).toEqual(SEVEN_HOSTS);
+		expect(hosts(attempts)).toEqual(TEN_HOSTS);
 	});
 
 	test("a hung node costs one timeout, then the call moves on", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(({ url, signal }) => {
-			if (!url.startsWith(`${SEVEN[0]!}/`)) return ok();
+			if (!url.startsWith(`${TEN[0]!}/`)) return ok();
 			// a node that accepts the connection and never answers
 			return new Promise((_, reject) => {
 				signal?.addEventListener("abort", () => reject(signal.reason));
@@ -430,9 +430,9 @@ describe("createHypersnapNodePool: failover", () => {
 	test("moving on is logged with the node that failed; a lone node has nowhere to move and stays quiet", async () => {
 		const log = spyOn(console, "error").mockImplementation(() => {});
 		try {
-			const pool = createHypersnapNodePool(SEVEN);
+			const pool = createHypersnapNodePool(TEN);
 			stubFetch((attempt) =>
-				isNode(attempt, SEVEN[0]!)
+				isNode(attempt, TEN[0]!)
 					? new Response("unavailable", { status: 503 })
 					: ok(),
 			);
@@ -443,7 +443,7 @@ describe("createHypersnapNodePool: failover", () => {
 			);
 
 			log.mockClear();
-			const alone = createHypersnapNodePool([SEVEN[0]!]);
+			const alone = createHypersnapNodePool([TEN[0]!]);
 			stubFetch(() => new Response("unavailable", { status: 503 }));
 			expect((await alone.fetch("/v1/x", { timeoutMs: 1000 })).status).toBe(
 				503,
@@ -457,13 +457,13 @@ describe("createHypersnapNodePool: failover", () => {
 
 describe("createHypersnapNodePool: leases", () => {
 	test("walks take the nodes in turn", () => {
-		const pool = createHypersnapNodePool(SEVEN);
-		const leases = Array.from({ length: 8 }, () => pool.lease());
-		expect(leases.map((lease) => lease.node)).toEqual([...SEVEN, SEVEN[0]]);
+		const pool = createHypersnapNodePool(TEN);
+		const leases = Array.from({ length: 11 }, () => pool.lease());
+		expect(leases.map((lease) => lease.node)).toEqual([...TEN, TEN[0]]);
 	});
 
 	test("a lease holds one node for every call and turns the rotation once", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(ok);
 		const lease = pool.lease();
 		for (let i = 0; i < 3; i++) {
@@ -481,23 +481,23 @@ describe("createHypersnapNodePool: leases", () => {
 	});
 
 	test("a lease follows a failed node over to the one that answered", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch((attempt) =>
-			isNode(attempt, SEVEN[0]!) ? refused() : ok(),
+			isNode(attempt, TEN[0]!) ? refused() : ok(),
 		);
 		const lease = pool.lease();
 		await quietly(() => pool.fetch("/v1/page1", { timeoutMs: 1000 }, lease));
-		expect(lease.node).toBe(SEVEN[1]);
+		expect(lease.node).toBe(TEN[1]);
 		// the rest of the walk goes straight to the node that rescued it
 		await pool.fetch("/v1/page2", { timeoutMs: 1000 }, lease);
 		expect(hosts(attempts)).toEqual(["n1.example", "n2.example", "n2.example"]);
 	});
 
 	test("a rescue marks the lease — the walker resets it per page and reads it after", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		let sick = true;
 		const attempts = stubFetch((attempt) =>
-			sick && isNode(attempt, SEVEN[0]!) ? refused() : ok(),
+			sick && isNode(attempt, TEN[0]!) ? refused() : ok(),
 		);
 		const lease = pool.lease();
 		expect(lease.rescued).toBeUndefined();
@@ -516,7 +516,7 @@ describe("createHypersnapNodePool: leases", () => {
 	});
 
 	test("a lease from another pool is refused", async () => {
-		const pool = createHypersnapNodePool(SEVEN);
+		const pool = createHypersnapNodePool(TEN);
 		const attempts = stubFetch(ok);
 		const foreign = createHypersnapNodePool(["https://other.example"]).lease();
 		await expect(

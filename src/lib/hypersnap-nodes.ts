@@ -34,7 +34,8 @@ import {
 	that silently seals the watermark short. So a walk takes a lease on
 	one node and keeps it; the next walk takes the next node.
 
-	Rotation alone would make one sick node fail one call in seven. A
+	Rotation alone would make one sick node fail one call in the
+	pool's length. A
 	resolver answers with the whole address list so its client can walk
 	on to the next address (curl and browsers do), and the pool does the
 	same: a call that fails without an answer — transport failure,
