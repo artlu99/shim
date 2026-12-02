@@ -52,14 +52,6 @@ export const pluralize = (count: number, word: string, suffix = "s") => {
 	return `${count} ${word}${suffix}`;
 };
 
-export const uin8ArrayToHex = (arr: Uint8Array): `0x${string}` => {
-	return `0x${Buffer.from(arr).toString("hex")}`;
-};
-
-export const hexToUint8Array = (hex: `0x${string}`) => {
-	return new Uint8Array(Buffer.from(hex.slice(2), "hex"));
-};
-
 // Fan async fetches through bounded batches instead of one unbounded
 // Promise.all. A cold feed page hydrates every cast, mention and user at
 // once — hundreds of simultaneous sockets to a single hub host — which is

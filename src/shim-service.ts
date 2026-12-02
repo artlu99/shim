@@ -38,8 +38,7 @@ const app = createApp()
 	);
 
 // Every route is registered before listen(): the Node adapter hands the
-// server its handler here and does not pick up routes added later (/llms.txt
-// used to be registered after listen(), which silently dropped it).
+// server its handler here and does not pick up routes added later.
 // The callback runs synchronously inside listen(), so `app` is still in its
 // temporal dead zone here: park the server, pick it up below.
 app.listen({ port, hostname: "0.0.0.0" }, (server) => {

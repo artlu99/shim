@@ -1,7 +1,6 @@
 import type {
 	CastAddMessage,
 	LinkAddMessage,
-	SignerOnChainEvent,
 	UserDataAddMessage,
 	UserNameProof,
 	VerificationAddAddressMessage,
@@ -10,7 +9,6 @@ import type {
 export type {
 	CastAddMessage,
 	LinkAddMessage,
-	SignerOnChainEvent,
 	UserDataAddMessage,
 	UserNameProof,
 	VerificationAddAddressMessage,

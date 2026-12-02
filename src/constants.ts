@@ -11,10 +11,8 @@ export const CASTS_AND_REPLIES_DEFAULT_PAGE_SIZE = 500;
 export const UPSERT_CHUNK_SIZE = 500;
 
 // hub
-export const CASTS_DEFAULT_PAGE_SIZE = 100;
 export const FEED_DEFAULT_PAGE_SIZE = 25;
 export const URI_SEARCH_LOOKBACK = 5000;
-export const REACTIONS_DEFAULT_PAGE_SIZE = 250;
 
 // refresh endpoint
 export const MAX_FOLLOWERS = 100;

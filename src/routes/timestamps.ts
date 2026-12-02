@@ -1,6 +1,24 @@
-import { formatDistanceToNow } from "date-fns";
 import { Elysia, t } from "elysia";
 import { FARCASTER_EPOCH } from "../constants.ts";
+
+const relative = new Intl.RelativeTimeFormat("en", { numeric: "auto" });
+
+// Largest unit that fits, truncated: "2 hours ago", "in 3 days", "now".
+const UNITS: [Intl.RelativeTimeFormatUnit, number][] = [
+	["year", 365 * 86400],
+	["month", 30 * 86400],
+	["day", 86400],
+	["hour", 3600],
+	["minute", 60],
+	["second", 1],
+];
+
+const distanceToNow = (date: Date) => {
+	const seconds = (date.getTime() - Date.now()) / 1000;
+	const [unit, size] =
+		UNITS.find(([, s]) => Math.abs(seconds) >= s) ?? UNITS.at(-1)!;
+	return relative.format(Math.trunc(seconds / size), unit);
+};
 
 export const timestamp = new Elysia().get(
 	"/timestamp/:ts",
@@ -9,7 +27,7 @@ export const timestamp = new Elysia().get(
 		const dateObj = new Date(unixTimestamp * 1000);
 		return {
 			success: true,
-			distance: formatDistanceToNow(dateObj),
+			distance: distanceToNow(dateObj),
 			unix: unixTimestamp,
 			iso: dateObj.toISOString(),
 			rome: dateObj.toLocaleString("it-IT", { timeZone: "Europe/Rome" }),

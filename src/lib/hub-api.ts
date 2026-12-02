@@ -5,7 +5,6 @@ import type {
 	CastAddMessage,
 	LinkAddMessage,
 	PaginatedMessagesResponse,
-	SignerOnChainEvent,
 	UserDataAddMessage,
 	UserNameProof,
 	VerificationAddAddressMessage,
@@ -779,46 +778,6 @@ export const getFollowingByFid = async (
 	}
 };
 
-export const getSignersByFid = async (
-	fid: number,
-	signer: string,
-): Promise<
-	| {
-			chainId: number | undefined;
-			timestamp: number | undefined;
-			humanReadableTimestamp: string | undefined;
-			txnHash: Uint8Array<ArrayBufferLike> | undefined;
-	  }
-	| undefined
-> => {
-	try {
-		const res = await cachedFetcherGet<{ events: SignerOnChainEvent[] }>(
-			`/v1/onChainSignersByFid?fid=${fid}`,
-			Ttl.LONG,
-		);
-		const matchedEvent = res.events.find((e) => {
-			const key = e.signerEventBody.key as unknown as `0x${string}`;
-			return key === signer;
-		});
-		const timestampStr = new Date(
-			(matchedEvent?.blockTimestamp ?? 0) * 1000,
-		).toISOString();
-		return {
-			chainId: matchedEvent?.chainId,
-			timestamp: matchedEvent?.blockTimestamp,
-			humanReadableTimestamp: timestampStr,
-			txnHash: matchedEvent?.transactionHash,
-		};
-	} catch (error) {
-		console.error(
-			"Error fetching signers by fid:",
-			fid,
-			error instanceof Error ? error.message : JSON.stringify(error),
-		);
-		return undefined;
-	}
-};
-
 // The body typing is a white lie because it was deserialized over http
 // (protobuf JSON emits the protocol enum as its name string, and the
 // address as a 0x-prefixed hex string rather than bytes).
@@ -949,52 +908,4 @@ export const getUserPrimaryAddress = async (
 		return null;
 	}
 	return { fid, protocol: "ethereum", address };
-};
-
-export const getStorageByFid = async (fid: number) => {
-	try {
-		const res = await cachedFetcherGet<{
-			limits: {
-				storeType:
-					| "Casts"
-					| "Links"
-					| "Reactions"
-					| "UserData"
-					| "Verifications"
-					| "UsernameProofs";
-				name:
-					| "CASTS"
-					| "LINKS"
-					| "REACTIONS"
-					| "USER_DATA"
-					| "VERIFICATIONS"
-					| "USERNAME_PROOFS";
-				limit: number;
-				used: number;
-				earliestTimestamp: number;
-				earliestHash: string[];
-			}[];
-			units: number;
-			unitDetails: {
-				unitType: "UnitTypeLegacy" | "UnitType2024";
-				unitSize: number;
-			}[];
-			tierDetails: {
-				tierType: "TierTypeNone" | "TierTypePro";
-				expires_at: number;
-			}[];
-		}>(`/v1/storageLimitsByFid?fid=${fid}`, Ttl.MEDIUM);
-		return {
-			limits: res.limits,
-			units: res.units,
-			unitDetails: res.unitDetails,
-		};
-	} catch (error) {
-		console.error(
-			"Error fetching storage by fid:",
-			fid,
-			error instanceof Error ? error.message : JSON.stringify(error),
-		);
-		return undefined;
-	}
 };
