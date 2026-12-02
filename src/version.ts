@@ -15,5 +15,5 @@ if (!pkg.version) {
 
 export const SHIM_VERSION = pkg.version;
 
-// Baked in by the image build. Absent for `bun dev` and tests unless set.
+// Baked in by the image build. Absent for `npm run dev` and tests unless set.
 export const SHIM_GIT_SHA = process.env.SHIM_GIT_SHA?.trim() || "unknown";

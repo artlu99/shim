@@ -2,9 +2,8 @@ import type { Elysia } from "elysia";
 import { afterAll, beforeAll, describe, expect, test } from "vitest";
 import { createApp } from "../../app.ts";
 
-// The adapter is the only layer app.handle() skips, and it is the layer that
-// differs between Bun and Node — so this test binds a real socket. It runs on
-// both runtimes: `bun run test` and `bun run test:node`.
+// The adapter is the only layer app.handle() skips, so this test binds a
+// real socket.
 
 type RawNode = {
 	ready?: () => Promise<unknown>;
@@ -26,7 +25,7 @@ beforeAll(async () => {
 	const raw = (served as unknown as { raw?: RawNode }).raw;
 	await raw?.ready?.();
 	// With port 0 the Node adapter reports the option (0), not the assigned
-	// port; Bun's server reports the real one directly.
+	// port, so read the real one from the underlying server.
 	const address = raw?.node?.server?.address?.();
 	port =
 		typeof address === "object" && address !== null && "port" in address

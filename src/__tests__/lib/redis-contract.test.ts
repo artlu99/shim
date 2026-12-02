@@ -14,10 +14,9 @@ import { closedPort, startFakeRedis } from "../helpers/fake-redis.ts";
 //   3. Redis comes back      → the client reconnects and the cache serves again
 //   4. connection error, nothing in flight → the process stays up
 //
-// Measured before this file existed (Bun's RedisClient, connectionTimeout
-// 5000): a refused port left the first leg pending for 33.5 s and the client
-// dead afterwards; a server that accepted and stayed silent answered the 5 s
-// timeout but never reconnected.
+// Measured before this file existed: a refused port left the first leg
+// pending for 33.5 s and the client dead afterwards; a server that accepted
+// and stayed silent answered the 5 s timeout but never reconnected.
 
 // The initial connect waits up to the connect timeout; the budget adds slack
 // for the harness. Later legs during an outage fail at once (offline queue

@@ -6,9 +6,9 @@ import { docs } from "../../routes/docs.ts";
 
 const buildApp = () => new Elysia().use(docs).get("/stats", () => "OK");
 
-// A runtime-agnostic stand-in for Bun.serve: a fetch handler behind a real
-// socket on an ephemeral port (GET is all this suite sends), so the Host
-// header reaches the app the way a browser's or Scalar's request does.
+// A fetch handler behind a real socket on an ephemeral port (GET is all this
+// suite sends), so the Host header reaches the app the way a browser's or
+// Scalar's request does.
 const serveFetch = (
 	handler: (request: Request) => Response | Promise<Response>,
 ) =>
@@ -83,8 +83,8 @@ describe("docs", () => {
 			).json()) as { servers?: Array<{ url: string }> };
 			expect(spec.servers).toEqual([{ url: `http://localhost:${port}` }]);
 		} finally {
-			// Bun's server.stop(true): no new connections, the keep-alive one
-			// from the fetch included
+			// close the keep-alive connection the fetch left open, then the
+			// listener: no new connections either way
 			server.closeAllConnections();
 			server.close();
 		}

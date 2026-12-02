@@ -8,8 +8,8 @@ import redis from "../lib/redis.ts";
 // Also flushes channelFeed:* when doing a full flush, since those embed
 // nested user objects that may predate a User shape change.
 //
-//   bun run user:flush            # flush every user:{fid} + channelFeed:*
-//   bun run user:flush 191503 3   # flush specific fids (users only)
+//   npm run user:flush            # flush every user:{fid} + channelFeed:*
+//   npm run user:flush 191503 3   # flush specific fids (users only)
 //
 // Flush AFTER the new code is deployed, never before: the running (old)
 // service would just re-cache the old shape with a fresh TTL.

@@ -64,9 +64,8 @@ const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
 
 // The configured pools are built from the environment once, at module
 // load — and this module is already loaded in the test process. Probe
-// them the honest way: a child bun with exactly the variables under test.
-// import.meta.dir is Bun-only; the URL resolves to the same directory on
-// any runtime
+// them the honest way: a child node with exactly the variables under test.
+// The URL resolves to this file's directory.
 const POOL_MODULE = fileURLToPath(
 	new URL("../../lib/hypersnap-nodes.ts", import.meta.url),
 );

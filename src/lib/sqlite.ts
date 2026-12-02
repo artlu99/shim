@@ -19,9 +19,8 @@ import type { Cast } from "../types.ts";
 import { pluralize } from "./util.ts";
 
 /*
-	SQLite (node:sqlite) store for casts. node:sqlite runs on Bun and Node
-	alike: same DatabaseSync/StatementSync surface, same SQLite 3.54 engine,
-	one store file that opens under either runtime.
+	SQLite (node:sqlite) store for casts. One DatabaseSync connection, one
+	store file.
 
 	- DDL below is applied automatically on first open. It also migrates:
 	  the legacy follows table is dropped on open (nothing has read or
@@ -72,9 +71,8 @@ const openSqlite = (path: string): DatabaseSync => {
 	if (path !== ":memory:") {
 		mkdirSync(dirname(path), { recursive: true });
 	}
-	// bun:sqlite opened with foreign_keys=OFF; node:sqlite defaults to ON.
-	// No table here declares a foreign key, so either is correct today —
-	// pinned so the move changes nothing else about the engine's defaults.
+	// No table here declares a foreign key, so OFF is correct today —
+	// pinned so the engine's default cannot change underneath the schema.
 	const sqlite = new DatabaseSync(path, {
 		enableForeignKeyConstraints: false,
 	});
@@ -89,9 +87,8 @@ const openSqlite = (path: string): DatabaseSync => {
 
 // one connection for the whole process: queries serialize through node:sqlite's
 // synchronous API, same as they would queue on PGlite or a pg pool of 1.
-// prepare() runs per query (no statement cache). Measured on Bun 1.4.5, that
-// adds ~5-15 µs to a point lookup and ~220 µs to the 500-row upsert, the
-// same as bun:sqlite (node:sqlite does not recompile slower).
+// prepare() runs per query (no statement cache), which adds ~5-15 µs to a
+// point lookup and ~220 µs to the 500-row upsert.
 class SingleConnectionDriver implements Driver {
 	// a declared field, not a constructor parameter property: parameter
 	// properties are not erasable syntax (same reason as the Ttl object)
@@ -121,11 +118,12 @@ class SingleConnectionDriver implements Driver {
 				const { changes } = statement.run(...parameters);
 				return { rows: [], numAffectedRows: BigInt(changes) };
 			} finally {
-				// Finalize the per-query statement. Node's node:sqlite keeps an
-				// unclosed statement until GC, and prepare-per-query without this
-				// grew RSS 52 -> ~240 MB over 600k queries on Node 26.13; Bun's
-				// node:sqlite has no close() and collects them on its own.
-				(statement as { close?: () => void }).close?.();
+				// Finalize the per-query statement. node:sqlite keeps an
+				// unclosed statement until GC; prepare-per-query without this
+				// grew RSS 52 -> ~240 MB over 600k queries on Node 26.13.
+				// @types/node 26 does not declare the method yet; the runtime
+				// has it (checked on 26.13).
+				(statement as unknown as { close(): void }).close();
 			}
 		};
 		return {

@@ -4,9 +4,8 @@ import * as hubApi from "../../lib/hub-api.ts";
 // In-memory redis so getUserByFid's cache never touches the real Upstash
 // instance (mocked users must not leak into prod cache or between tests).
 // vi.mock is hoisted above every import, so hydration binds to the fake from
-// the moment it loads — bun needed the mock registered in beforeAll and the
-// import after it. The fake reads the store and the fail-writes flag at call
-// time, so the hoist costs nothing; and the mock lives in this file's own
+// the moment it loads. The fake reads the store and the fail-writes flag at
+// call time, so the hoist costs nothing; and the mock lives in this file's own
 // module graph, so nothing restores it.
 let failUserCacheWrites = false;
 const userCacheStore = new Map<string, string>();

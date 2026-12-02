@@ -215,8 +215,8 @@ describe("hypersnapCastToCast", () => {
 describe("getHypersnapCastByHash", () => {
 	const HASH = "0xa7c5f47033da848d6d16dac11c61838634a50c23";
 
-	// Bun's fetch type carries a preconnect member the stubs don't
-	// implement — the client only ever calls fetch(url, init).
+	// The fetch type carries members the stubs don't implement — the
+	// client only ever calls fetch(url, init).
 	const stubFetch = (impl: () => Promise<Response>) => {
 		globalThis.fetch = Object.assign(impl) as unknown as typeof fetch;
 	};

@@ -4,8 +4,8 @@ import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes.ts";
 // Same in-memory redis snapshot as user-lookup.test.ts — the paginated
 // cache legs must not touch a real Redis, and must not leak into other files.
 // vi.mock is hoisted above every import, so hub-api binds to the fake from
-// the moment it loads (bun's mock.module applied only from its call onward);
-// the mock lives in this file's own module graph, so nothing restores it.
+// the moment it loads; the mock lives in this file's own module graph, so
+// nothing restores it.
 const cacheStore = new Map<string, string>();
 
 vi.mock("../../lib/redis.ts", async (importOriginal) => ({

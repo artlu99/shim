@@ -45,9 +45,8 @@ export const HOT_MAX_WIRE_BYTES = 32_768;
 
 const REDIS_CONNECTION_TIMEOUT_MS = 5_000;
 // Upper bound on one cache leg on a socket that accepted the command and
-// never answered. Bun's client bounded only the connection phase, so a
-// refused port left every leg hanging for its full reconnection run
-// (measured: 33.5 s, then a dead client).
+// never answered. The client's own retry run is unbounded, so without this
+// a refused or silent port can hang a leg far past any request budget.
 const REDIS_COMMAND_TIMEOUT_MS = 5_000;
 
 export type RedisBackend = {
@@ -105,8 +104,8 @@ const wrapRedisError = (error: unknown): never => {
 	throw new RedisError(message);
 };
 
-// node-redis behind the RedisBackend surface: runs on Bun and Node. The
-// options carry the cache contract (redis-contract.test.ts pins it): a leg
+// node-redis behind the RedisBackend surface. The options carry the cache
+// contract (redis-contract.test.ts pins it): a leg
 // fails within ~5 s whether Redis refuses the connection, accepts and stays
 // silent, or drops mid-command; nothing queues forever; and the client
 // reconnects on its own, so the cache comes back when Redis does.

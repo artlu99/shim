@@ -10,7 +10,8 @@ describeLive("Social Contract Routes", () => {
 
 	describe("GET /signed/:fid", () => {
 		// live suite: cold lmdis caches fan each fid out over the hub
-		// (verifications) + Base RPC (balanceOf) — well past bun's 5s default
+		// (verifications) + Base RPC (balanceOf) — well past vitest's 5s
+		// default
 		it("should get social contract signature by fid", async () => {
 			const testCases = [
 				// live values at authoring time — these drift as accounts sign
