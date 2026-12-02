@@ -1,20 +1,24 @@
-# Build with Bun (the package manager), run on Node 26. The runtime image
-# never needs Bun: node_modules is copied in from the build stage.
-FROM oven/bun:1-slim AS deps
+# Build with npm (the image's lockfile), run on Node 26. Bun remains the
+# development package manager: package-lock.json is generated from the tree
+# bun.lock installs (bun run lock:image), so the image pins the same versions
+# and needs no Bun anywhere.
+FROM node:26-slim AS deps
 WORKDIR /app
-COPY package.json bun.lock ./
-RUN bun install --production --frozen-lockfile
+COPY package.json package-lock.json ./
+RUN npm ci --omit=dev --no-audit --no-fund
 
 FROM node:26-slim
 WORKDIR /app
 
-# The compose healthcheck probes with curl, not node: a probe that
+# The compose healthcheck probes with wget, not node: a probe that
 # cold-starts a JS runtime every 30s burns CPU/RAM on a box that fights
-# bursts, and a bare exit 1 hides the failure reason that curl prints.
-# node:26-slim ships without curl — install it here, as root, before the
-# USER switch below.
+# bursts, and a bare exit 1 hides the failure reason that wget prints.
+# node:26-slim ships neither curl nor wget, so install wget here, as root,
+# before the USER switch below. ca-certificates rides along: Node's outbound
+# HTTPS trusts the system bundle, and a slim base is not guaranteed to carry
+# one (the Hypersnap, Warpcast and Base RPC calls all depend on it).
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends curl \
+    && apt-get install -y --no-install-recommends ca-certificates wget \
     && rm -rf /var/lib/apt/lists/*
 
 COPY --from=deps /app/node_modules ./node_modules

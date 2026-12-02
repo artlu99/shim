@@ -16,7 +16,8 @@
 		"user:flush": "bun run src/scripts/flush-users.ts",
 		"user:flush:node": "node --env-file-if-exists=.env src/scripts/flush-users.ts",
 		"check": "bun check",
-		"check:node": "tsc --noEmit -p tsconfig.json --incremental false"
+		"check:node": "tsc --noEmit -p tsconfig.json --incremental false",
+		"lock:image": "bun install --frozen-lockfile && rm -f package-lock.json && npm shrinkwrap --no-audit --no-fund && mv npm-shrinkwrap.json package-lock.json && npm install --package-lock-only --no-audit --no-fund && bun fmt package-lock.json"
 	},
 	"dependencies": {
 		"@elysiajs/cors": "^1.4.2",

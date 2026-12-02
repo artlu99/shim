@@ -30,10 +30,21 @@ services:
       # SQLite store (casts/follows) — survives container rebuilds and reboots
       - shimdata:/app/data
     healthcheck:
-      # single-shot curl: the interval/retries knobs below own the retry
-      # semantics, and curl's exit code + stderr (connection refused vs
-      # HTTP error) show up in `docker inspect`'s health log.
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:3000/health"]
+      # single-shot wget: the interval/retries knobs below own the retry
+      # semantics (-t 1 stops wget's own retries), -nv keeps progress out of
+      # the health log while errors still print, and the exit code
+      # (4 connection refused, 8 HTTP error) shows up in `docker inspect`.
+      test:
+        [
+          "CMD",
+          "wget",
+          "-nv",
+          "-t",
+          "1",
+          "-O",
+          "/dev/null",
+          "http://127.0.0.1:3000/health",
+        ]
       interval: 30s
       timeout: 5s
       start_period: 15s
