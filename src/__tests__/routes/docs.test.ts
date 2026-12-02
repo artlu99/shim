@@ -70,7 +70,7 @@ describe("docs", () => {
 			tags: Array<{ name: string }>;
 		};
 		expect(spec.info.title).toBe("Shim API");
-		expect(spec.info.version).toBe("2.3.0");
+		expect(spec.info.version).toBe("3.0.0");
 		expect(spec.tags.map((t) => t.name)).toContain("F 👉👈 U");
 	});
 

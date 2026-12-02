@@ -1,6 +1,6 @@
 # shim
 
-The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) or Node 26 and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is Docker Compose on a Debian VPS.
+The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) or Node 26 and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is the Node 26 image in Docker Compose on a Debian VPS.
 
 On a Debian VPS, ensure git and rootless Docker Engine + Compose plugin are set up. Then as the deploy user (not root):
 
@@ -18,7 +18,7 @@ Then:
 
 ```bash
 bun install
-bun dev            # or: npm run start:node (Node 26, same tree)
+bun dev            # or: bun run start:node (Node 26, same tree)
 bun run test       # the suite on Bun; bun run test:node runs it on Node
 ```
 
@@ -76,6 +76,8 @@ Every attempt has its own timeout (10s), so a node that accepts the connection a
 
 `install.sh` runs as the deploy user. It does not use sudo or install packages. Git, Docker Engine, and the Compose plugin must already be installed. The script checks those, then runs `docker info` and looks for rootless mode. Joining the `docker` group is root-equivalent. Rootless setup is documented at <https://docs.docker.com/engine/security/rootless/>. A rootful daemon does not fail the script. It prints a warning, points at rootless setup instructions, and continues. It clones this repo to `$HOME/shim`. The app binds `127.0.0.1:7300`. When `$HOME/shim/.env` is missing it writes one with `REDIS_URL`, `SHIM_PORT`, and `COMPOSE_PROJECT_NAME`, mode `600`. A re-run leaves an existing `.env` in place. It does not start Compose or install cloudflared.
 
+The image is `node:26-slim`; the build stage installs dependencies with Bun (`bun install --production --frozen-lockfile`), and the runtime starts with `node src/shim-service.ts`. The runtime user is `node` (uid/gid 1000). A fresh `shimdata` volume inherits `/app/data`'s ownership from the image, so it matches. A volume created by the previous Bun image was owned by uid/gid 1000 as well (that image's `bun` user), so it also matches — but confirm before the first Node boot on a box: `stat -c '%u:%g' "$(docker volume inspect --format '{{.Mountpoint}}' <project>_shimdata)"` must print `1000:1000` (run it with access to the rootless daemon's paths).
+
 From a checkout: `bash install.sh`. If 7300 is already taken, set `SHIM_PORT` before the first run (`SHIM_PORT=7301 bash install.sh`, or on the `bash` side of the curl pipe). Compose reads that value from `.env`. If `.env` already exists, edit `SHIM_PORT` there instead. The container still listens on 3000.
 
 Compose also names containers and volumes from the project name. The default is `shim`, which is what an existing checkout keeps when `.env` has no `COMPOSE_PROJECT_NAME`. A new `.env` gets `shim-<user>`, so a second account on the same machine does not replace the first account's containers. Do not edit `name:` in `docker-compose.yml`. A later `git pull` would overwrite it. Set `COMPOSE_PROJECT_NAME` in that checkout's `.env` instead.
@@ -105,7 +107,7 @@ Point an existing remotely-managed cloudflared public hostname at `http://127.0.
 A new volume starts empty. `VACUUM INTO` is consistent while the app is running; a plain copy of a live WAL database is not.
 
 ```bash
-docker compose exec app bun -e 'const {DatabaseSync}=require("node:sqlite"); new DatabaseSync(process.env.SQLITE_PATH).exec("VACUUM INTO \'/app/data/backup.sqlite\'")'
+docker compose exec app node -e 'const {DatabaseSync}=require("node:sqlite"); new DatabaseSync(process.env.SQLITE_PATH).exec("VACUUM INTO \'/app/data/backup.sqlite\'")'
 ```
 
 Copy `backup.sqlite` onto the new volume as `shim.sqlite`. Or leave the file empty and `POST /refresh` for the fids you care about. That path is capped per fid and will not reproduce the full historical corpus.
