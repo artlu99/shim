@@ -1,8 +1,8 @@
-import { fetcher } from "itty-fetcher";
 import { retry } from "radash";
 import type { Hex } from "viem";
 import { HTTP_FAN_OUT_BATCH_SIZE } from "../constants.ts";
 import { getVerifiedEthAddressesByFid } from "./hub-api.ts";
+import { outboundFetcher } from "./outbound.ts";
 import redis, { Ttl } from "./redis.ts";
 import { mapBatch } from "./util.ts";
 
@@ -22,9 +22,7 @@ const CACHE_KEY_PREFIX = "social-contract:v2";
 // URL with an empty path, so it must be a bare JSON-RPC root.
 const DEFAULT_BASE_RPC = "https://evm.stupidtech.net/v1/8453";
 
-const baseRpc = fetcher({
-	base: process.env.BASE_RPC_URL || DEFAULT_BASE_RPC,
-});
+const baseRpc = outboundFetcher(process.env.BASE_RPC_URL || DEFAULT_BASE_RPC);
 
 // keccak256("balanceOf(address)") — the only ERC-721 method we need
 const BALANCE_OF_SELECTOR = "0x70a08231";

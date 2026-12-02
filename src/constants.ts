@@ -85,7 +85,12 @@ export const REMEMBERED_USER_MAX_ENTRIES = 512;
 // DNS-round-robin style; these apply only while it is unset.
 export const HYPERSNAP_API_ENDPOINT =
 	process.env.HYPERSNAP_API_ENDPOINT || "https://haatz.quilibrium.com";
-export const HYPERSNAP_TIMEOUT_MS = 10_000;
+
+// The deadline on every outbound HTTP call. lib/outbound.ts attaches it to
+// the itty-fetcher clients; the Hypersnap pool applies it per node attempt.
+// Both single-endpoint fallbacks below are Hypersnap calls, so they share it.
+export const OUTBOUND_TIMEOUT_MS = 10_000;
+export const HYPERSNAP_TIMEOUT_MS = OUTBOUND_TIMEOUT_MS;
 
 // The same haatz node also serves the snapchain /v1 HTTP JSON gateway (the
 // crackle.farcaster.xyz:3381 surface) proxied on 443. Corpus sync travels
@@ -93,4 +98,4 @@ export const HYPERSNAP_TIMEOUT_MS = 10_000;
 // startTimestamp (live-verified 2026-11-12).
 export const HAATZ_GATEWAY_ENDPOINT =
 	process.env.HAATZ_GATEWAY_ENDPOINT || "https://haatz.quilibrium.com";
-export const HAATZ_GATEWAY_TIMEOUT_MS = 10_000;
+export const HAATZ_GATEWAY_TIMEOUT_MS = OUTBOUND_TIMEOUT_MS;

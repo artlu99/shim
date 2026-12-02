@@ -1,4 +1,3 @@
-import { fetcher } from "itty-fetcher";
 import { retry, sift } from "radash";
 import type { User } from "../types.ts";
 import type { Hex } from "viem";
@@ -17,17 +16,15 @@ import {
 	hypersnapGatewayPool,
 	type HypersnapNodeLease,
 } from "./hypersnap-nodes.ts";
+import { outboundFetcher } from "./outbound.ts";
 import redis, { Ttl } from "./redis.ts";
 import { isNativeFid, parseGatewayFid } from "./util.ts";
 
-const hub = () => {
-	// 20260905 pop.farcaster.xyz and pow.farcaster.xyz are down
-	// snap.farcaster.xyz and crackle.farcaster.xyz are working
-	return fetcher({
-		base: "https://crackle.farcaster.xyz:3381",
-		headers: { accept: "application/json" },
-	});
-};
+// 20260905 pop.farcaster.xyz and pow.farcaster.xyz are down
+// snap.farcaster.xyz and crackle.farcaster.xyz are working
+const hub = outboundFetcher("https://crackle.farcaster.xyz:3381", {
+	headers: { accept: "application/json" },
+});
 
 // Attribute hub-call failures at the source: cache-leg errors carry a
 // "redis:" prefix from the Redis backend, so anything else reaching a
@@ -61,7 +58,7 @@ const cachedFetcherGet = async <T>(uri: string, ttl: Ttl) => {
 
 	const res = await retry({ backoff: (i) => 10 ** i }, async () => {
 		try {
-			return await hub().get(uri);
+			return await hub.get(uri);
 		} catch (error) {
 			throw hubFailure(uri, error);
 		}
@@ -265,7 +262,7 @@ async function cachedFetcherPaginatedGet<T>(
 ) {
 	return cachedPaginatedGet<T>(
 		"hub",
-		(uri) => hub().get<PaginatedMessagesResponse<T>>(uri),
+		(uri) => hub.get<PaginatedMessagesResponse<T>>(uri),
 		baseUri,
 		ttl,
 		pageSize,

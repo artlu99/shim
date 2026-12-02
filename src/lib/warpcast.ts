@@ -1,10 +1,10 @@
-import { fetcher } from "itty-fetcher";
 import { retry } from "radash";
 import { exceptions } from "../static/channel-exceptions.ts";
 import type { Channel } from "../types.ts";
+import { outboundFetcher } from "./outbound.ts";
 import redis, { Ttl } from "./redis.ts";
 
-const warpcastApi = fetcher({ base: "https://api.farcaster.xyz" });
+const warpcastApi = outboundFetcher("https://api.farcaster.xyz");
 
 // Same attribution scheme as hub-api's hubFailure: cache-leg failures carry
 // the "redis:" prefix and hub calls are labeled "hub <uri>", so
