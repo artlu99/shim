@@ -9,7 +9,7 @@ AGENTS.md
 TODO.md
 PLAN.md
 
-# tsc / editor emit — Bun runs TypeScript directly
+# tsc / editor emit — Node runs TypeScript directly
 *.tsbuildinfo
 src/**/*.js
 src/**/*.js.map

@@ -3,21 +3,15 @@
 	"version": "3.0.0",
 	"type": "module",
 	"engines": {
-		"bun": ">=1.4.0",
 		"node": ">=26.0.0"
 	},
 	"scripts": {
-		"dev": "bun run --watch src/shim-service.ts",
-		"start": "NODE_ENV=production bun src/shim-service.ts",
-		"start:node": "NODE_ENV=production node --env-file-if-exists=.env src/shim-service.ts",
-		"test": "HYPERSNAP_NODES= bun --bun x vitest run",
-		"test:node": "HYPERSNAP_NODES= node node_modules/vitest/vitest.mjs run",
-		"test:coverage": "HYPERSNAP_NODES= bun --bun x vitest run --coverage --coverage.reporter=text",
-		"user:flush": "bun run src/scripts/flush-users.ts",
-		"user:flush:node": "node --env-file-if-exists=.env src/scripts/flush-users.ts",
-		"check": "bun check",
-		"check:node": "tsc --noEmit -p tsconfig.json --incremental false",
-		"lock:image": "bun install --frozen-lockfile && rm -f package-lock.json && npm shrinkwrap --no-audit --no-fund && mv npm-shrinkwrap.json package-lock.json && npm install --package-lock-only --no-audit --no-fund && bun fmt package-lock.json"
+		"dev": "node --watch --env-file-if-exists=.env src/shim-service.ts",
+		"start": "NODE_ENV=production node --env-file-if-exists=.env src/shim-service.ts",
+		"test": "vitest run",
+		"test:coverage": "vitest run --coverage --coverage.reporter=text",
+		"user:flush": "node --env-file-if-exists=.env src/scripts/flush-users.ts",
+		"check": "tsc --noEmit -p tsconfig.json --incremental false"
 	},
 	"dependencies": {
 		"@elysiajs/cors": "^1.4.2",

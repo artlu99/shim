@@ -11,9 +11,9 @@
 		] /* Specify a set of bundled library declaration files that describe the target runtime environment. */,
 
 		/* Modules */
-		/* Both runtimes run the .ts files natively (Bun's transpiler, Node's
-		   type stripping): nothing is ever emitted here, relative imports carry
-		   explicit .ts extensions, and the source must stay erasable. */
+		/* Node 26 runs the .ts files natively (type stripping): nothing is ever
+		   emitted here, relative imports carry explicit .ts extensions, and the
+		   source must stay erasable. */
 		"module": "Preserve" /* Specify what module code is generated. */,
 		"moduleResolution": "Bundler" /* Specify how TypeScript resolves a module. */,
 		"allowImportingTsExtensions": true /* Allow imports to include TypeScript file extensions. Requires '--noEmit' or '--emitDeclarationOnly'. */,

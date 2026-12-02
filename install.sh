@@ -102,7 +102,7 @@ if [ ! -f "$shim_dir/.env" ]; then
 SHIM_PORT=${SHIM_PORT}
 COMPOSE_PROJECT_NAME=${COMPOSE_PROJECT_NAME}
 # Compose overrides this to redis://redis:6379 inside the stack. Set it
-# here for bare-metal `bun dev` against a local Redis.
+# here for bare-metal `npm run dev` against a local Redis.
 REDIS_URL=redis://127.0.0.1:6379
 
 # optional bare JSON-RPC root; default is the Base RPC racer
