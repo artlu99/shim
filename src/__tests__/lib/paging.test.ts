@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { collectPagedMessages } from "../../lib/paging";
+import { collectPagedMessages } from "../../lib/paging.ts";
 
 type PageRequest = { pageToken?: Uint8Array; pageSize: number };
 type ScriptedPage = { messages: number[]; next?: number | "empty" };

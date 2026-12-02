@@ -1,10 +1,10 @@
 import { fetcher } from "itty-fetcher";
 import { retry } from "radash";
 import type { Hex } from "viem";
-import { HTTP_FAN_OUT_BATCH_SIZE } from "../constants";
-import { getVerifiedEthAddressesByFid } from "./hub-api";
-import redis, { Ttl } from "./redis";
-import { mapBatch } from "./util";
+import { HTTP_FAN_OUT_BATCH_SIZE } from "../constants.ts";
+import { getVerifiedEthAddressesByFid } from "./hub-api.ts";
+import redis, { Ttl } from "./redis.ts";
+import { mapBatch } from "./util.ts";
 
 // Soulbound ERC-721 ("Network School Farcaster client") minted to whichever
 // of a user's verified addresses signed the Farcaster social contract —

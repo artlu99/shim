@@ -8,7 +8,7 @@ import {
 	parseGatewayFid,
 	pluralize,
 	uin8ArrayToHex,
-} from "../../lib/util";
+} from "../../lib/util.ts";
 
 describe("Utility Functions", () => {
 	describe("pluralize", () => {

@@ -7,7 +7,7 @@ import {
 	hypersnapClientPool,
 	hypersnapGatewayPool,
 	parseHypersnapNodes,
-} from "../../lib/hypersnap-nodes";
+} from "../../lib/hypersnap-nodes.ts";
 
 // ten nodes, as the fleet will run them
 const TEN = Array.from({ length: 10 }, (_, i) => `https://n${i + 1}.example`);

@@ -3,8 +3,8 @@ import { Elysia } from "elysia";
 import {
 	hypersnapClientPool,
 	hypersnapGatewayPool,
-} from "../../lib/hypersnap-nodes";
-import { createHypersnapNext, hypersnapNext } from "../../routes/hypersnapNext";
+} from "../../lib/hypersnap-nodes.ts";
+import { createHypersnapNext, hypersnapNext } from "../../routes/hypersnapNext.ts";
 
 type App = ReturnType<typeof createHypersnapNext>;
 

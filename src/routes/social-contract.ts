@@ -1,6 +1,6 @@
 import { Elysia, t } from "elysia";
-import { hasFidSignedSocialContract } from "../lib/social-contract";
-import { parseFid } from "../lib/util";
+import { hasFidSignedSocialContract } from "../lib/social-contract.ts";
+import { parseFid } from "../lib/util.ts";
 
 export const socialContract = new Elysia().get(
 	"/signed/:fid",

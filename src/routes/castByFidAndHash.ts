@@ -1,10 +1,10 @@
 import { Elysia, t } from "elysia";
-import { getCastInEitherWorld } from "../lib/cast-lookup";
-import { getUserByFid } from "../lib/hydration";
-import { getCastByHash, upsertCasts } from "../lib/sqlite";
-import { getChannel, getChannelIdFromUrl } from "../lib/warpcast";
-import { parseFid } from "../lib/util";
-import { CastSchema } from "../types";
+import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
+import { getUserByFid } from "../lib/hydration.ts";
+import { getCastByHash, upsertCasts } from "../lib/sqlite.ts";
+import { getChannel, getChannelIdFromUrl } from "../lib/warpcast.ts";
+import { parseFid } from "../lib/util.ts";
+import { CastSchema } from "../types.ts";
 
 /*
 	With the fid in hand this route resolves against Hypersnap. A miss

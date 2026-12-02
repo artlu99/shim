@@ -1,13 +1,16 @@
 import invariant from "tiny-invariant";
 import { createClient, type RedisClientType } from "redis";
-import { HotCache } from "./hot-cache";
+import { HotCache } from "./hot-cache.ts";
 
-export enum Ttl {
-	SHORT = 60, // 60 seconds
-	FEED = 120, // 2 Minutes
-	MEDIUM = 4 * 60 * 60, // 4 hours
-	LONG = 7 * 24 * 60 * 60, // 7 days
-}
+// An `as const` object, not an enum: enums are not erasable syntax, and Node's
+// type stripping refuses them.
+export const Ttl = {
+	SHORT: 60, // 60 seconds
+	FEED: 120, // 2 Minutes
+	MEDIUM: 4 * 60 * 60, // 4 hours
+	LONG: 7 * 24 * 60 * 60, // 7 days
+} as const;
+export type Ttl = (typeof Ttl)[keyof typeof Ttl];
 
 export type SetCommandOptions = {
 	ex?: number;

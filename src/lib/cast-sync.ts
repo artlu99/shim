@@ -1,4 +1,4 @@
-import { getHaatzCastsByFid, getHaatzChannelFeed } from "./haatz-gateway";
+import { getHaatzCastsByFid, getHaatzChannelFeed } from "./haatz-gateway.ts";
 
 /*
 	Corpus growth and channel feeds pull from Hypersnap's /v1 gateway only.

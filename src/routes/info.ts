@@ -1,7 +1,7 @@
 import { stat } from "node:fs/promises";
 import { Elysia, t } from "elysia";
-import { getInfoCounts, sqliteFilePath } from "../lib/sqlite";
-import { SHIM_GIT_SHA, SHIM_VERSION } from "../version";
+import { getInfoCounts, sqliteFilePath } from "../lib/sqlite.ts";
+import { SHIM_GIT_SHA, SHIM_VERSION } from "../version.ts";
 
 const startedAtMs = Date.now();
 

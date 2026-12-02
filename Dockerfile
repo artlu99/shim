@@ -36,6 +36,6 @@ EXPOSE 3000
 
 # No image-level HEALTHCHECK: docker-compose.yml defines both services'
 # probes and overrides this layer's copy anyway — one source of truth.
-# --smol trims JSC's heap growth ambitions (more GC, less RSS ratchet);
-# it is the production posture only — the dev script stays un-smol.
-CMD ["bun", "--smol", "src/shim-service.tsx"]
+# (The entry's path moved with the .tsx → .ts rename; step 7 replaces this
+# layer with a Node image.)
+CMD ["bun", "src/shim-service.ts"]

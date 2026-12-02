@@ -3,15 +3,25 @@
 		/* Visit https://aka.ms/tsconfig to read more about this file */
 
 		/* Language and Environment */
-		"target": "ES2021" /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */,
-		"jsx": "react" /* Specify what JSX code is generated. */,
-		"jsxFactory": "Html.createElement" /* Specify the JSX factory function used when targeting React JSX emit, e.g. 'React.createElement' or 'h'. */,
-		"jsxFragmentFactory": "Html.Fragment" /* Specify the JSX Fragment reference used for fragments when targeting React JSX emit e.g. 'React.Fragment' or 'Fragment'. */,
+		"target": "ES2023" /* Set the JavaScript language version for emitted JavaScript and include compatible library declarations. */,
+		"lib": [
+			"ES2023",
+			"DOM",
+			"DOM.Iterable"
+		] /* Specify a set of bundled library declaration files that describe the target runtime environment. */,
 
 		/* Modules */
-		"module": "ES2022" /* Specify what module code is generated. */,
+		/* Both runtimes run the .ts files natively (Bun's transpiler, Node's
+		   type stripping): nothing is ever emitted here, relative imports carry
+		   explicit .ts extensions, and the source must stay erasable. */
+		"module": "Preserve" /* Specify what module code is generated. */,
+		"moduleResolution": "Bundler" /* Specify how TypeScript resolves a module. */,
+		"allowImportingTsExtensions": true /* Allow imports to include TypeScript file extensions. Requires '--noEmit' or '--emitDeclarationOnly'. */,
+		"verbatimModuleSyntax": true /* Do not transform or elide any imports or exports, ensuring they are written in the output files based on their original syntax. */,
+		"erasableSyntaxOnly": true /* Do not allow runtime constructs that are not part of the erasable syntax of TypeScript. */,
+		"isolatedModules": true /* Ensure that each file can be safely transpiled without relying on other imports. */,
 		"types": [
-			"bun-types"
+			"node"
 		] /* Specify type package names to be included without being referenced in a source file. */,
 
 		/* Interop Constraints */
@@ -24,7 +34,7 @@
 		/* Completeness */
 		"skipLibCheck": true /* Skip type checking all .d.ts files. */,
 
-		/* Emit — Bun runs .ts directly; never write sibling .js into src/ */
+		/* Emit — both runtimes run .ts directly; never write sibling .js into src/ */
 		"noEmit": true,
 		"incremental": true
 	}

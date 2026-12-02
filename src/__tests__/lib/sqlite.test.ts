@@ -12,8 +12,8 @@ import {
 	getReverseChronFeed,
 	getStats,
 	upsertCasts,
-} from "../../lib/sqlite";
-import type { Cast } from "../../types";
+} from "../../lib/sqlite.ts";
+import type { Cast } from "../../types.ts";
 
 // offline suite: exercises every sqlite.ts export against a temp file DB so
 // nothing here touches the hub or Redis

@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { hypersnapClientPool } from "../../lib/hypersnap-nodes";
+import { hypersnapClientPool } from "../../lib/hypersnap-nodes.ts";
 import {
 	getHypersnapCastByFidAndHash,
 	getHypersnapCastByHash,
 	hypersnapCastToCast,
-} from "../../lib/hypersnap";
+} from "../../lib/hypersnap.ts";
 
 // trimmed from a live haatz.quilibrium.com answer
 const FIXTURE = {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
-import * as hypersnap from "../../lib/hypersnap";
+import * as hypersnap from "../../lib/hypersnap.ts";
 
-const { getCastInEitherWorld } = await import("../../lib/cast-lookup");
+const { getCastInEitherWorld } = await import("../../lib/cast-lookup.ts");
 
 const HASH = `0x${"a".repeat(40)}` as `0x${string}`;
 

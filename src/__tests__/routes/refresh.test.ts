@@ -7,25 +7,25 @@ import {
 	vi,
 	type Mock,
 } from "vitest";
-import { MAX_SYNC_MESSAGES } from "../../constants";
+import { MAX_SYNC_MESSAGES } from "../../constants.ts";
 
 // The sync leg is spied so no test ever reaches the live haatz gateway or
 // hub — a real sync with upsert would write into the shared sqlite corpus
 // other test files count on.
 
-let processFids: typeof import("../../routes/refresh").processFids;
+let processFids: typeof import("../../routes/refresh.ts").processFids;
 let syncCastsByFidSpy: Mock<(...args: any[]) => any>;
 let getLatestCastTimestampsSpy: Mock<(...args: any[]) => any>;
 
 describe("processFids", () => {
 	beforeAll(async () => {
-		({ processFids } = await import("../../routes/refresh"));
+		({ processFids } = await import("../../routes/refresh.ts"));
 
 		// spies, not vi.mock: the modules are imported right here, and a
 		// vi.mock is hoisted above imports — it cannot be registered after
 		// the fact
-		const castSync = await import("../../lib/cast-sync");
-		const sqlite = await import("../../lib/sqlite");
+		const castSync = await import("../../lib/cast-sync.ts");
+		const sqlite = await import("../../lib/sqlite.ts");
 		syncCastsByFidSpy = vi.spyOn(castSync, "syncCastsByFid");
 		getLatestCastTimestampsSpy = vi.spyOn(sqlite, "getLatestCastTimestamps");
 	});

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Elysia } from "elysia";
-import { socialContract } from "../../routes/social-contract";
+import { socialContract } from "../../routes/social-contract.ts";
 
 // Live hub and Base RPC answers. A cache does not make these meaningful.
 const describeLive = process.env.LIVE === "1" ? describe : describe.skip;

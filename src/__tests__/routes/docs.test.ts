@@ -2,7 +2,7 @@ import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
 import { describe, expect, it } from "vitest";
 import { Elysia } from "elysia";
-import { docs } from "../../routes/docs";
+import { docs } from "../../routes/docs.ts";
 
 const buildApp = () => new Elysia().use(docs).get("/stats", () => "OK");
 

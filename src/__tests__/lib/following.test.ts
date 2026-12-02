@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
-import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
+import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes.ts";
 
 // Same in-memory redis snapshot as user-lookup.test.ts — the paginated
 // cache legs must not touch a real Redis, and must not leak into other files.
@@ -8,7 +8,7 @@ import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
 // the mock lives in this file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-vi.mock("../../lib/redis", async (importOriginal) => ({
+vi.mock("../../lib/redis.ts", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -20,10 +20,10 @@ vi.mock("../../lib/redis", async (importOriginal) => ({
 		},
 	}),
 	// reuse the real enum so values can't drift from it
-	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
+	Ttl: (await importOriginal<typeof import("../../lib/redis.ts")>()).Ttl,
 }));
 
-const { getFollowingByFid } = await import("../../lib/hub-api");
+const { getFollowingByFid } = await import("../../lib/hub-api.ts");
 
 const originalFetch = globalThis.fetch;
 

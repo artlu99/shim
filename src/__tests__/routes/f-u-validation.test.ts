@@ -1,10 +1,10 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
 import { Elysia } from "elysia";
-import * as hubApi from "../../lib/hub-api";
-import * as hydration from "../../lib/hydration";
-import * as socialContractLib from "../../lib/social-contract";
-import { fu } from "../../routes/f-u";
-import { socialContract } from "../../routes/social-contract";
+import * as hubApi from "../../lib/hub-api.ts";
+import * as hydration from "../../lib/hydration.ts";
+import * as socialContractLib from "../../lib/social-contract.ts";
+import { fu } from "../../routes/f-u.ts";
+import { socialContract } from "../../routes/social-contract.ts";
 
 // fid params arrive as strings over http. These tests pin the parse
 // boundary: unparseable fids answer 400 — never a Number()-coerced

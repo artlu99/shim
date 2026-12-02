@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Elysia } from "elysia";
-import type { Cast } from "../../types";
+import type { Cast } from "../../types.ts";
 
 // Set before the store singleton and version module load. These imports
 // are dynamic so the assignments above them actually run first.
@@ -12,8 +12,8 @@ const dbPath = join(mkdtempSync(join(tmpdir(), "shim-info-")), "test.sqlite");
 process.env.SQLITE_PATH = dbPath;
 process.env.SHIM_GIT_SHA = "abc1234";
 
-const { info } = await import("../../routes/info");
-const { closeDb, upsertCasts } = await import("../../lib/sqlite");
+const { info } = await import("../../routes/info.ts");
+const { closeDb, upsertCasts } = await import("../../lib/sqlite.ts");
 
 const hash = (n: number): `0x${string}` =>
 	`0x${n.toString(16).padStart(8, "0")}${"a".repeat(32)}`;

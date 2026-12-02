@@ -1,5 +1,5 @@
 import { Elysia, t } from "elysia";
-import { hypersnapClientPool } from "../lib/hypersnap-nodes";
+import { hypersnapClientPool } from "../lib/hypersnap-nodes.ts";
 
 /**
  * GET /hypersnap/next — round-robin as a service. Hands out the next

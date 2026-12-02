@@ -2,7 +2,7 @@ import {
 	HAATZ_GATEWAY_ENDPOINT,
 	HAATZ_GATEWAY_TIMEOUT_MS,
 	HYPERSNAP_API_ENDPOINT,
-} from "../constants";
+} from "../constants.ts";
 
 /*
 	Hypersnap is one chain served by many nodes: every node holds the

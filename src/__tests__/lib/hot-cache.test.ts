@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { HotCache } from "../../lib/hot-cache";
+import { HotCache } from "../../lib/hot-cache.ts";
 
 // injected clock — deterministic TTL tests without fake timers
 let clock = 0;
@@ -120,8 +120,8 @@ describe("HotCache", () => {
 	// upstream TTL (Ttl.SHORT = 60s) stays the sane default.
 	test("the wrapper constants stay under the shortest Redis TTL", async () => {
 		const { HOT_TTL_MS, HOT_MAX_ENTRIES, HOT_MAX_WIRE_BYTES } =
-			await import("../../lib/redis");
-		const { Ttl } = await import("../../lib/redis");
+			await import("../../lib/redis.ts");
+		const { Ttl } = await import("../../lib/redis.ts");
 		expect(HOT_TTL_MS).toBeLessThan(Ttl.SHORT * 1000);
 		expect(HOT_MAX_ENTRIES).toBeGreaterThan(0);
 		expect(HOT_MAX_WIRE_BYTES).toBeGreaterThan(0);

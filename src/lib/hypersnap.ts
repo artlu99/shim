@@ -1,9 +1,9 @@
-import { HYPERSNAP_TIMEOUT_MS } from "../constants";
-import type { Cast } from "../types";
-import { asChain, asFormatVersion } from "./cast-fields";
-import { hypersnapClientPool } from "./hypersnap-nodes";
-import redis, { Ttl } from "./redis";
-import { parseGatewayFid } from "./util";
+import { HYPERSNAP_TIMEOUT_MS } from "../constants.ts";
+import type { Cast } from "../types.ts";
+import { asChain, asFormatVersion } from "./cast-fields.ts";
+import { hypersnapClientPool } from "./hypersnap-nodes.ts";
+import redis, { Ttl } from "./redis.ts";
+import { parseGatewayFid } from "./util.ts";
 
 /*
 	Hypersnap (Quilibrium's Snapchain fork) serves a Warpcast-client-shaped

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
-import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
-import * as hubApi from "../../lib/hub-api";
-import * as sqlite from "../../lib/sqlite";
+import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes.ts";
+import * as hubApi from "../../lib/hub-api.ts";
+import * as sqlite from "../../lib/sqlite.ts";
 
 // fixture trimmed from a live haatz.quilibrium.com /v1/castsByFid answer
 // (2026-11-12); timestamp is hub-time seconds since the Farcaster epoch
@@ -53,7 +53,7 @@ const stubFetch = (impl: (url: string) => Promise<Response>) => {
 const originalFetch = globalThis.fetch;
 
 const { gatewayCastToCast, getHaatzCastsByFid, getHaatzChannelFeed } =
-	await import("../../lib/haatz-gateway");
+	await import("../../lib/haatz-gateway.ts");
 
 let upsertSpy: ReturnType<typeof vi.spyOn>;
 let hydrateSpy: ReturnType<typeof vi.spyOn>;

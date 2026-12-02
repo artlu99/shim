@@ -4,18 +4,18 @@ import {
 	FARCASTER_EPOCH,
 	HTTP_FAN_OUT_BATCH_SIZE,
 	MAX_SYNC_MESSAGES,
-} from "../constants";
-import type { Cast } from "../types";
-import { asCastTypeName, asChain, asFormatVersion } from "./cast-fields";
-import { collectPagedMessages } from "./paging";
-import { hydrateText } from "./hydration";
+} from "../constants.ts";
+import type { Cast } from "../types.ts";
+import { asCastTypeName, asChain, asFormatVersion } from "./cast-fields.ts";
+import { collectPagedMessages } from "./paging.ts";
+import { hydrateText } from "./hydration.ts";
 import {
 	gatewayFetch,
 	hypersnapGatewayPool,
 	type HypersnapNodeLease,
-} from "./hypersnap-nodes";
-import { upsertCasts } from "./sqlite";
-import { mapBatch, parseGatewayFid } from "./util";
+} from "./hypersnap-nodes.ts";
+import { upsertCasts } from "./sqlite.ts";
+import { mapBatch, parseGatewayFid } from "./util.ts";
 
 /*
 	The haatz node serves the snapchain /v1 HTTP JSON gateway on 443 — the

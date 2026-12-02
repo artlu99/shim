@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
-import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
+import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes.ts";
 
 // In-memory redis so the cache legs never touch the real Upstash instance —
 // crackle's cachedFetcherGet does not catch a failed cache READ, so without
@@ -9,7 +9,7 @@ import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
 // file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-vi.mock("../../lib/redis", async (importOriginal) => ({
+vi.mock("../../lib/redis.ts", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -21,11 +21,11 @@ vi.mock("../../lib/redis", async (importOriginal) => ({
 		},
 	}),
 	// reuse the real enum so values can't drift from it
-	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
+	Ttl: (await importOriginal<typeof import("../../lib/redis.ts")>()).Ttl,
 }));
 
 const { getHaatzUserByFid, getUserInEitherWorld, getUserPrimaryAddress } =
-	await import("../../lib/hub-api");
+	await import("../../lib/hub-api.ts");
 
 // fixtures in the gateway's protobuf-JSON shape (white-lie typing — these
 // arrive deserialized over http)

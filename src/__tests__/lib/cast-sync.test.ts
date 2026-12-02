@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
-import * as haatzGateway from "../../lib/haatz-gateway";
+import * as haatzGateway from "../../lib/haatz-gateway.ts";
 
-const { syncCastsByFid, syncChannelFeed } = await import("../../lib/cast-sync");
+const { syncCastsByFid, syncChannelFeed } =
+	await import("../../lib/cast-sync.ts");
 
 const result = { casts: [], numNew: 0 } as Awaited<
 	ReturnType<typeof haatzGateway.getHaatzCastsByFid>

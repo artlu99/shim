@@ -1,5 +1,5 @@
-import type { Cast } from "../types";
-import { getHypersnapCastByFidAndHash } from "./hypersnap";
+import type { Cast } from "../types.ts";
+import { getHypersnapCastByFidAndHash } from "./hypersnap.ts";
 
 /*
 	Single-cast resolution against Hypersnap. undefined means a clean

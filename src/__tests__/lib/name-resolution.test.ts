@@ -6,7 +6,7 @@ import { afterEach, describe, expect, vi, test } from "vitest";
 // this file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-vi.mock("../../lib/redis", async (importOriginal) => ({
+vi.mock("../../lib/redis.ts", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -17,10 +17,10 @@ vi.mock("../../lib/redis", async (importOriginal) => ({
 			return "OK";
 		},
 	}),
-	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
+	Ttl: (await importOriginal<typeof import("../../lib/redis.ts")>()).Ttl,
 }));
 
-const { getFidByUsernameInEitherWorld } = await import("../../lib/hub-api");
+const { getFidByUsernameInEitherWorld } = await import("../../lib/hub-api.ts");
 
 const originalFetch = globalThis.fetch;
 
@@ -132,7 +132,7 @@ describe("getFidByUsernameInEitherWorld", () => {
 			return Response.json(HAATZ_PROFILE);
 		});
 
-		const { getHaatzProfileByFid } = await import("../../lib/hypersnap");
+		const { getHaatzProfileByFid } = await import("../../lib/hypersnap.ts");
 		const profile = await getHaatzProfileByFid(4294967297);
 		expect(profile.pfpUrl).toBe("https://cdn.example.com/pfp.png");
 		expect(profile.bio).toBe("floats like a butterfly");

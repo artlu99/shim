@@ -3,7 +3,7 @@ import {
 	asCastTypeName,
 	asChain,
 	asFormatVersion,
-} from "../../lib/cast-fields";
+} from "../../lib/cast-fields.ts";
 
 describe("asCastTypeName", () => {
 	test("accepts protocol string and enum forms", () => {

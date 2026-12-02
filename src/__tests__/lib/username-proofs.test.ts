@@ -3,7 +3,7 @@
 // split does not produce one. Fixtures are real node answers (probed Oct
 // 2026 against /v1/userNameProofsByFid), including dwr's duplicate fname rows.
 import { describe, expect, test } from "vitest";
-import { profileNames, splitUsernameProofs } from "../../lib/hub-api";
+import { profileNames, splitUsernameProofs } from "../../lib/hub-api.ts";
 
 // arfonzo (fid 191503): the ENS proof is newer than the fname. The fname
 // stays arfonzo; the ENS is only an attestation.

@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, test } from "vitest";
-import { RedisError } from "../../lib/redis";
-import { memoryRedis, redisMock } from "../helpers/redis-mock";
+import { RedisError } from "../../lib/redis.ts";
+import { memoryRedis, redisMock } from "../helpers/redis-mock.ts";
 
 // Contract: cache-leg failures carry a "redis:" prefix, while hub-api's
 // hubFailure prefixes hub-leg failures with "hub <uri>" — so a route-level

@@ -2,10 +2,10 @@ import { Elysia, t } from "elysia";
 import {
 	getFidByUsernameInEitherWorld,
 	getUsernameByFid,
-} from "../lib/hub-api";
-import { getUserByFid } from "../lib/hydration";
-import { hasFidSignedSocialContract } from "../lib/social-contract";
-import { parseFid } from "../lib/util";
+} from "../lib/hub-api.ts";
+import { getUserByFid } from "../lib/hydration.ts";
+import { hasFidSignedSocialContract } from "../lib/social-contract.ts";
+import { parseFid } from "../lib/util.ts";
 
 // fid params arrive as strings. They are parsed with parseFid — never
 // Number()-coerced (t.Number() here would silently round above 2^53 and

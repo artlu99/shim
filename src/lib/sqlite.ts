@@ -14,9 +14,9 @@ import {
 	type QueryResult,
 } from "kysely";
 import { cluster } from "radash";
-import { UPSERT_CHUNK_SIZE, VERBOSE_LOGGING } from "../constants";
-import type { Cast } from "../types";
-import { pluralize } from "./util";
+import { UPSERT_CHUNK_SIZE, VERBOSE_LOGGING } from "../constants.ts";
+import type { Cast } from "../types.ts";
+import { pluralize } from "./util.ts";
 
 /*
 	SQLite (node:sqlite) store for casts. node:sqlite runs on Bun and Node
@@ -93,7 +93,12 @@ const openSqlite = (path: string): DatabaseSync => {
 // adds ~5-15 µs to a point lookup and ~220 µs to the 500-row upsert, the
 // same as bun:sqlite (node:sqlite does not recompile slower).
 class SingleConnectionDriver implements Driver {
-	constructor(private readonly sqlite: DatabaseSync) {}
+	// a declared field, not a constructor parameter property: parameter
+	// properties are not erasable syntax (same reason as the Ttl object)
+	private readonly sqlite: DatabaseSync;
+	constructor(sqlite: DatabaseSync) {
+		this.sqlite = sqlite;
+	}
 
 	async init() {}
 	async acquireConnection(): Promise<DatabaseConnection> {

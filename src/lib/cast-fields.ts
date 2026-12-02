@@ -1,4 +1,4 @@
-import type { CastTypeName, ChainCast } from "../types";
+import type { CastTypeName, ChainCast } from "../types.ts";
 
 /*
 	Map CastAddBody.type / formatVersion / chain from the three cast

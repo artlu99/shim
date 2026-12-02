@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { Elysia } from "elysia";
-import { fu } from "../../routes/f-u";
+import { fu } from "../../routes/f-u.ts";
 
 // Live hub and Warpcast answers. A cache does not make these meaningful.
 const describeLive = process.env.LIVE === "1" ? describe : describe.skip;

@@ -1,12 +1,12 @@
 import { Elysia, t } from "elysia";
-import { URI_SEARCH_LOOKBACK } from "../constants";
-import { getCastInEitherWorld } from "../lib/cast-lookup";
-import { syncCastsByFid } from "../lib/cast-sync";
-import { getHubFidByUsername } from "../lib/hub-api";
-import { getUserByFid } from "../lib/hydration";
-import { getCastByShortHash } from "../lib/sqlite";
-import { getChannel, getChannelIdFromUrl } from "../lib/warpcast";
-import { type Cast, CastSchema } from "../types";
+import { URI_SEARCH_LOOKBACK } from "../constants.ts";
+import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
+import { syncCastsByFid } from "../lib/cast-sync.ts";
+import { getHubFidByUsername } from "../lib/hub-api.ts";
+import { getUserByFid } from "../lib/hydration.ts";
+import { getCastByShortHash } from "../lib/sqlite.ts";
+import { getChannel, getChannelIdFromUrl } from "../lib/warpcast.ts";
+import { type Cast, CastSchema } from "../types.ts";
 
 export const getCastByWarpcastUri = new Elysia().get(
 	"/wc/:username/:shortHash",

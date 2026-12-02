@@ -1,4 +1,4 @@
-import redis from "../lib/redis";
+import redis from "../lib/redis.ts";
 
 // Delete cached user entities so the next /user/{fid} fetch rebuilds them
 // from the hub. Run this whenever the cached User shape changes — a stale

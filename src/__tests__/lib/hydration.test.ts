@@ -1,5 +1,5 @@
 import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
-import * as hubApi from "../../lib/hub-api";
+import * as hubApi from "../../lib/hub-api.ts";
 
 // In-memory redis so getUserByFid's cache never touches the real Upstash
 // instance (mocked users must not leak into prod cache or between tests).
@@ -11,7 +11,7 @@ import * as hubApi from "../../lib/hub-api";
 let failUserCacheWrites = false;
 const userCacheStore = new Map<string, string>();
 
-vi.mock("../../lib/redis", async (importOriginal) => {
+vi.mock("../../lib/redis.ts", async (importOriginal) => {
 	const client = {
 		get: async (key: string) => {
 			const raw = userCacheStore.get(key);
@@ -28,7 +28,7 @@ vi.mock("../../lib/redis", async (importOriginal) => {
 	return {
 		default: () => client,
 		// reuse the real enum so values can't drift from it
-		Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
+		Ttl: (await importOriginal<typeof import("../../lib/redis.ts")>()).Ttl,
 	};
 });
 
@@ -37,7 +37,7 @@ const {
 	getSentFromBySignerKey,
 	hydrateText,
 	clearRememberedUsers,
-} = await import("../../lib/hydration");
+} = await import("../../lib/hydration.ts");
 
 // fixtures
 const mockFid = 123;
@@ -293,7 +293,8 @@ describe("Hydration Functions", () => {
 		});
 
 		it("evicts the oldest remembered profile once the entry cap is hit", async () => {
-			const { REMEMBERED_USER_MAX_ENTRIES } = await import("../../constants");
+			const { REMEMBERED_USER_MAX_ENTRIES } =
+				await import("../../constants.ts");
 			primaryAddressSpy.mockResolvedValue(null);
 			hubUserSpy.mockImplementation(async (fid: number) => ({
 				fid,

@@ -1,6 +1,6 @@
 import { swagger } from "@elysiajs/swagger";
 import { Elysia } from "elysia";
-import { SHIM_VERSION } from "../version";
+import { SHIM_VERSION } from "../version.ts";
 
 // Scalar does NOT fall back to the serving origin when the spec omits
 // `servers` (unlike Swagger UI): it renders host-less curl snippets like

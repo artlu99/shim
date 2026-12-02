@@ -1,6 +1,6 @@
 import { fetcher } from "itty-fetcher";
 import { retry, sift } from "radash";
-import type { User } from "../types";
+import type { User } from "../types.ts";
 import type { Hex } from "viem";
 import type {
 	CastAddMessage,
@@ -10,15 +10,15 @@ import type {
 	UserDataAddMessage,
 	UserNameProof,
 	VerificationAddAddressMessage,
-} from "./farcaster-types";
-import { getHaatzProfileByFid } from "./hypersnap";
+} from "./farcaster-types.ts";
+import { getHaatzProfileByFid } from "./hypersnap.ts";
 import {
 	gatewayFetch,
 	hypersnapGatewayPool,
 	type HypersnapNodeLease,
-} from "./hypersnap-nodes";
-import redis, { Ttl } from "./redis";
-import { isNativeFid, parseGatewayFid } from "./util";
+} from "./hypersnap-nodes.ts";
+import redis, { Ttl } from "./redis.ts";
+import { isNativeFid, parseGatewayFid } from "./util.ts";
 
 const hub = () => {
 	// 20260905 pop.farcaster.xyz and pow.farcaster.xyz are down

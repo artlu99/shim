@@ -22,12 +22,25 @@ export class HotCache {
 		{ value: unknown; at: number; ttlMs: number }
 	>();
 
+	// declared fields, not constructor parameter properties: parameter
+	// properties are not erasable syntax, and both runtimes strip types
+	// natively (no transpiler)
+	private readonly maxEntries: number;
+	private readonly ttlMs: number;
+	private readonly maxWireBytes: number;
+	private readonly now: () => number;
+
 	constructor(
-		private readonly maxEntries = 512,
-		private readonly ttlMs = 30_000,
-		private readonly maxWireBytes = 32_768,
-		private readonly now: () => number = () => Date.now(),
-	) {}
+		maxEntries = 512,
+		ttlMs = 30_000,
+		maxWireBytes = 32_768,
+		now: () => number = () => Date.now(),
+	) {
+		this.maxEntries = maxEntries;
+		this.ttlMs = ttlMs;
+		this.maxWireBytes = maxWireBytes;
+		this.now = now;
+	}
 
 	// A hit is returned wrapped so cached falsy values (`false`, "") stay
 	// distinguishable from a miss (undefined). Recency is bumped by

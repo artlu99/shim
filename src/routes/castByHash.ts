@@ -1,11 +1,11 @@
 import { Elysia, t } from "elysia";
-import { getCastInEitherWorld } from "../lib/cast-lookup";
-import { getHypersnapCastByHash } from "../lib/hypersnap";
-import { getUserByFid } from "../lib/hydration";
-import { getCastByShortHash, upsertCasts } from "../lib/sqlite";
-import { getChannel, getChannelIdFromUrl } from "../lib/warpcast";
-import { processFids } from "./refresh";
-import { type Cast, CastSchema } from "../types";
+import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
+import { getHypersnapCastByHash } from "../lib/hypersnap.ts";
+import { getUserByFid } from "../lib/hydration.ts";
+import { getCastByShortHash, upsertCasts } from "../lib/sqlite.ts";
+import { getChannel, getChannelIdFromUrl } from "../lib/warpcast.ts";
+import { processFids } from "./refresh.ts";
+import { type Cast, CastSchema } from "../types.ts";
 
 /*
 	/h answers cast lookups that carry only a hash — no fid, no username.

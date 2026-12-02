@@ -1,7 +1,7 @@
 import { Elysia, t } from "elysia";
-import { getHubFidByUsername } from "../lib/hub-api";
-import { syncCastsByFid } from "../lib/cast-sync";
-import { CastSchema } from "../types";
+import { getHubFidByUsername } from "../lib/hub-api.ts";
+import { syncCastsByFid } from "../lib/cast-sync.ts";
+import { CastSchema } from "../types.ts";
 
 export const getAllCastsAndRepliesByUsername = new Elysia().get(
 	"/:username/casts-and-replies",

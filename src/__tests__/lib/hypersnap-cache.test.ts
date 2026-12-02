@@ -4,13 +4,13 @@ import {
 	installRedisMock,
 	redisMock,
 	uninstallRedisMock,
-} from "./../helpers/redis-mock";
+} from "./../helpers/redis-mock.ts";
 import {
 	getHaatzProfileByFid,
 	getHypersnapCastByFidAndHash,
 	getHypersnapCastByHash,
-} from "../../lib/hypersnap";
-import redis from "../../lib/redis";
+} from "../../lib/hypersnap.ts";
+import redis from "../../lib/redis.ts";
 
 // trimmed from a live haatz.quilibrium.com answer (same fixture as
 // hypersnap.test.ts)
@@ -198,7 +198,7 @@ describe("getHaatzProfileByFid: cache", () => {
 
 describe("the redis wrapper's hot cache", () => {
 	test("a set warms the LRU, a del invalidates it", async () => {
-		const redis = (await import("../../lib/redis")).default;
+		const redis = (await import("../../lib/redis.ts")).default;
 		const client = redis();
 
 		await client.set("wrapper:test", JSON.stringify({ a: 1 }), {
@@ -216,7 +216,7 @@ describe("the redis wrapper's hot cache", () => {
 	});
 
 	test("a cached boolean false reads back as a hit, not a miss", async () => {
-		const redis = (await import("../../lib/redis")).default;
+		const redis = (await import("../../lib/redis.ts")).default;
 		const client = redis();
 
 		await client.set("wrapper:bool", false, { ex: 60 });

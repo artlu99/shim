@@ -5,23 +5,23 @@ import {
 	HTTP_FAN_OUT_BATCH_SIZE,
 	MAX_REFRESH_FIDS,
 	MAX_REVERSE_CHRON_LIMIT,
-} from "../constants";
-import { getCastInEitherWorld } from "../lib/cast-lookup";
-import { syncChannelFeed } from "../lib/cast-sync";
+} from "../constants.ts";
+import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
+import { syncChannelFeed } from "../lib/cast-sync.ts";
 import {
 	getSentFromBySignerKey,
 	getUserByFid,
 	stripLegacyProNft,
-} from "../lib/hydration";
-import { getReverseChronFeed } from "../lib/sqlite";
-import redis, { Ttl } from "../lib/redis";
-import { makeFlightGuard, mapBatch } from "../lib/util";
+} from "../lib/hydration.ts";
+import { getReverseChronFeed } from "../lib/sqlite.ts";
+import redis, { Ttl } from "../lib/redis.ts";
+import { makeFlightGuard, mapBatch } from "../lib/util.ts";
 import {
 	getChannel,
 	getChannelBannedUsers,
 	getChannelIdFromUrl,
-} from "../lib/warpcast";
-import { type Cast, CastSchema, type HydratedCast } from "../types";
+} from "../lib/warpcast.ts";
+import { type Cast, CastSchema, type HydratedCast } from "../types.ts";
 
 const hydrateCast = async (cast: Cast): Promise<HydratedCast> => {
 	const channelId = cast?.parentUrl

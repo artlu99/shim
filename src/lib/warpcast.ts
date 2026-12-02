@@ -1,8 +1,8 @@
 import { fetcher } from "itty-fetcher";
 import { retry } from "radash";
-import { exceptions } from "../static/channel-exceptions";
-import type { Channel } from "../types";
-import redis, { Ttl } from "./redis";
+import { exceptions } from "../static/channel-exceptions.ts";
+import type { Channel } from "../types.ts";
+import redis, { Ttl } from "./redis.ts";
 
 const warpcastApi = fetcher({ base: "https://api.farcaster.xyz" });
 

@@ -6,7 +6,7 @@ import { afterEach, describe, expect, vi, test } from "vitest";
 // lives in this file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-vi.mock("../../lib/redis", async (importOriginal) => ({
+vi.mock("../../lib/redis.ts", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -17,11 +17,11 @@ vi.mock("../../lib/redis", async (importOriginal) => ({
 			return "OK";
 		},
 	}),
-	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
+	Ttl: (await importOriginal<typeof import("../../lib/redis.ts")>()).Ttl,
 }));
 
 const { hasFidSignedSocialContract } =
-	await import("../../lib/social-contract");
+	await import("../../lib/social-contract.ts");
 
 const originalFetch = globalThis.fetch;
 

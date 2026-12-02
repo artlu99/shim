@@ -5,10 +5,10 @@ import {
 	MAX_REFRESH_FIDS,
 	MAX_SYNC_MESSAGES,
 	REFRESH_PARALLEL_BATCHES,
-} from "../constants";
-import { getFollowingByFid, getHubFidByUsername } from "../lib/hub-api";
-import { syncCastsByFid } from "../lib/cast-sync";
-import { getLatestCastTimestamps } from "../lib/sqlite";
+} from "../constants.ts";
+import { getFollowingByFid, getHubFidByUsername } from "../lib/hub-api.ts";
+import { syncCastsByFid } from "../lib/cast-sync.ts";
+import { getLatestCastTimestamps } from "../lib/sqlite.ts";
 
 export const processFids = async (allFids: number[]) => {
 	// incremental: users we already have casts for only pull new messages

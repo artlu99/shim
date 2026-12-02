@@ -3,8 +3,8 @@ import {
 	getChannel,
 	getChannelIdFromUrl,
 	getChannelBannedUsers,
-} from "../../lib/warpcast";
-import { exceptions } from "../../static/channel-exceptions";
+} from "../../lib/warpcast.ts";
+import { exceptions } from "../../static/channel-exceptions.ts";
 
 describe("Warpcast API", () => {
 	describe("getChannel", () => {

@@ -1,8 +1,8 @@
 import { Elysia, t } from "elysia";
-import { HTTP_FAN_OUT_BATCH_SIZE } from "../constants";
-import { getUsernameByFid } from "../lib/hub-api";
-import { getStats } from "../lib/sqlite";
-import { mapBatch } from "../lib/util";
+import { HTTP_FAN_OUT_BATCH_SIZE } from "../constants.ts";
+import { getUsernameByFid } from "../lib/hub-api.ts";
+import { getStats } from "../lib/sqlite.ts";
+import { mapBatch } from "../lib/util.ts";
 
 const formatTimestamp = (ts: string) =>
 	new Date(Number(ts) * 1000).toISOString();

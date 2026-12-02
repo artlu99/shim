@@ -1,11 +1,11 @@
 import {
 	HTTP_FAN_OUT_BATCH_SIZE,
 	REMEMBERED_USER_MAX_ENTRIES,
-} from "../constants";
-import type { User } from "../types";
-import { getUserInEitherWorld, getUserPrimaryAddress } from "./hub-api";
-import redis, { Ttl } from "./redis";
-import { mapBatch } from "./util";
+} from "../constants.ts";
+import type { User } from "../types.ts";
+import { getUserInEitherWorld, getUserPrimaryAddress } from "./hub-api.ts";
+import redis, { Ttl } from "./redis.ts";
+import { mapBatch } from "./util.ts";
 
 // Drop legacy user.proNft from Redis hits written before the field was removed.
 // Also used for nested users inside channelFeed:* cache entries.

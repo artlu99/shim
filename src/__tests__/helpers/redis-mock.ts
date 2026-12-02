@@ -2,7 +2,7 @@ import {
 	RedisError,
 	type RedisBackend,
 	type SetCommandOptions,
-} from "../../lib/redis";
+} from "../../lib/redis.ts";
 
 // In-process RedisBackend for tests — same get/set/del + TTL subset the
 // HotCache wrapper exercises. Tests call installRedisMock() in beforeAll
@@ -159,12 +159,12 @@ export const redisMock = {
 };
 
 export const installRedisMock = async () => {
-	const { resetRedisForTests } = await import("../../lib/redis");
+	const { resetRedisForTests } = await import("../../lib/redis.ts");
 	resetRedisForTests(memoryRedis);
 };
 
 export const uninstallRedisMock = async () => {
-	const { resetRedisForTests } = await import("../../lib/redis");
+	const { resetRedisForTests } = await import("../../lib/redis.ts");
 	resetRedisForTests(null);
 	redisMock.reset();
 };

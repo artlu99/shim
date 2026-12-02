@@ -1,6 +1,6 @@
 # shim
 
-The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is Docker Compose on a Debian VPS.
+The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) or Node 26 and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is Docker Compose on a Debian VPS.
 
 On a Debian VPS, ensure git and rootless Docker Engine + Compose plugin are set up. Then as the deploy user (not root):
 
@@ -18,11 +18,11 @@ Then:
 
 ```bash
 bun install
-bun dev
-bun run test
+bun dev            # or: npm run start:node (Node 26, same tree)
+bun run test       # the suite on Bun; bun run test:node runs it on Node
 ```
 
-Run the tests through `bun run test` (or plain `bun test` — both are covered): the committed `.env.test` pins `HYPERSNAP_NODES` to empty so the suite exercises the single-endpoint default the stubs were written against, even on a box whose `.env` names the real fleet — `bun test` reads `.env` with precedence over the shell, so an env-var pin alone cannot do it, and the pool module freezes whatever it sees at import.
+Run the tests through `bun run test` (vitest; `bun run test:node` is the same suite on Node): the committed `.env.test` pins `HYPERSNAP_NODES` to empty so the suite exercises the single-endpoint default the stubs were written against, even on a box whose `.env` names the real fleet — Bun auto-loads `.env` ahead of the shell, so an env-var pin alone cannot do it, and the pool module freezes whatever it sees at import.
 
 Open [http://localhost:3000](http://localhost:3000). The local store is `data/shim.sqlite`. A local `.env` needs `REDIS_URL` (e.g. `redis://127.0.0.1:6379` for bare-metal `bun dev`). On a box, `install.sh` writes that; Compose overrides `REDIS_URL` to `redis://redis:6379` for the app container. Hypersnap is reached through `HYPERSNAP_NODES`, a comma-separated list of node base URLs that every call rotates through (see [Hypersnap nodes](#hypersnap-nodes)). Unset, two single-endpoint variables apply instead: `HYPERSNAP_API_ENDPOINT` defaults to Quilibrium's public node and backs `/h`'s hash-only network resolution on a local-index miss; `HAATZ_GATEWAY_ENDPOINT` defaults to the same node and backs the `/v1` gateway that corpus sync, cast resolution, and user hydration use.
 

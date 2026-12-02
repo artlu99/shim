@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { getFollowingByFid } from "../../lib/hub-api";
+import { getFollowingByFid } from "../../lib/hub-api.ts";
 
 // Live hub follow counts. A cache does not make these meaningful.
 const describeLive = process.env.LIVE === "1" ? describe : describe.skip;

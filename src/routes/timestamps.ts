@@ -1,6 +1,6 @@
 import { formatDistanceToNow } from "date-fns";
 import { Elysia, t } from "elysia";
-import { FARCASTER_EPOCH } from "../constants";
+import { FARCASTER_EPOCH } from "../constants.ts";
 
 export const timestamp = new Elysia().get(
 	"/timestamp/:ts",

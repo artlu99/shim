@@ -3,8 +3,8 @@ import {
 	default as redis,
 	NodeRedisBackend,
 	resetRedisForTests,
-} from "../../lib/redis";
-import { closedPort, startFakeRedis } from "../helpers/fake-redis";
+} from "../../lib/redis.ts";
+import { closedPort, startFakeRedis } from "../helpers/fake-redis.ts";
 
 // The cache contract of lib/redis.ts against a real client (node-redis) and
 // a local fake Redis — the behaviour the in-process mock cannot show:
