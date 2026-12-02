@@ -27,7 +27,6 @@ import { pluralize } from "./util.ts";
 	- PRAGMA case_sensitive_like=ON keeps prefix lookups case-sensitive
 	  (SQLite defaults to case-insensitive ASCII), which lets the hash PK
 	  serve LIKE 'prefix%' range scans.
-	- Cursor format is v1:salted-base64.
 	- A new file starts empty. Copy a VACUUM INTO snapshot from a potato that
 	  already has history, or let /refresh fill from the hub.
 */
@@ -171,33 +170,6 @@ export const closeDb = async () => {
 	}
 };
 
-const CURSOR_VERSION = "v1";
-const CURSOR_SALT = 42069;
-
-const encodeCursor = (timestamp: string): string => {
-	// Convert timestamp to number, add salt, then back to string
-	const saltedTimestamp = (
-		Number.parseInt(timestamp, 10) + CURSOR_SALT
-	).toString();
-	return `${CURSOR_VERSION}:${btoa(saltedTimestamp)}`;
-};
-
-const decodeCursor = (cursor: string): string | undefined => {
-	try {
-		const [version, encodedTimestamp] = cursor.split(":");
-		if (version !== CURSOR_VERSION) {
-			console.error("Invalid cursor version:", version);
-			return undefined;
-		}
-		// Decode base64, convert to number, subtract salt, then back to string
-		const saltedTimestamp = atob(encodedTimestamp);
-		return (Number.parseInt(saltedTimestamp, 10) - CURSOR_SALT).toString();
-	} catch (e) {
-		console.error("Invalid cursor format:", e);
-		return undefined;
-	}
-};
-
 export const upsertCasts = async (castsToUpsert: Cast[]) => {
 	// Commit older casts first. Chunks are separate writes; if a later chunk
 	// throws, the watermark stays at the newest row that landed and the next
@@ -267,42 +239,4 @@ export const getLatestCastTimestamps = async (
 		.groupBy("fid")
 		.execute();
 	return new Map(rows.map((row) => [Number(row.fid), Number(row.latest)]));
-};
-
-export const getReverseChronFeed = async (
-	fids: number[],
-	limit = 10,
-	cursor?: string,
-) => {
-	const cursorTimestamp = cursor ? decodeCursor(cursor) : undefined;
-
-	// Build the query
-	const feed = await db()
-		.selectFrom("casts")
-		.selectAll()
-		.where((eb) => {
-			const conditions = [eb("fid", "in", fids)];
-			if (cursorTimestamp) {
-				conditions.push(eb("timestamp", "<", cursorTimestamp));
-			}
-			return eb.and(conditions);
-		})
-		.where("deleted_at", "is", null)
-		.orderBy("timestamp", "desc")
-		.limit(limit + 1)
-		.execute();
-
-	// Check if there are more results
-	const hasMore = feed.length > limit;
-	const results = hasMore ? feed.slice(0, -1) : feed;
-
-	// Generate next cursor if there are more results
-	const nextCursor = hasMore
-		? encodeCursor(results[results.length - 1].timestamp)
-		: undefined;
-
-	return {
-		items: results,
-		nextCursor,
-	};
 };

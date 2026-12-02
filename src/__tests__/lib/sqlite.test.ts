@@ -6,7 +6,6 @@ import {
 	closeDb,
 	getCastByShortHash,
 	getLatestCastTimestamps,
-	getReverseChronFeed,
 	upsertCasts,
 } from "../../lib/sqlite.ts";
 import type { Cast } from "../../types.ts";
@@ -69,43 +68,6 @@ describe("sqlite store", () => {
 		it("stays case-sensitive like Postgres", async () => {
 			const upperPrefix = hash(7).slice(0, 14).toUpperCase();
 			expect(await getCastByShortHash(upperPrefix)).toBeUndefined();
-		});
-	});
-
-	describe("getReverseChronFeed", () => {
-		it("returns newest first and respects limit", async () => {
-			const page = await getReverseChronFeed([100, 101, 102], 10);
-			expect(page.items).toHaveLength(10);
-			const timestamps = page.items.map((row) => Number(row.timestamp));
-			expect([...timestamps].sort((a, b) => b - a)).toEqual(timestamps);
-		});
-
-		it("pages without overlap via cursor", async () => {
-			const page1 = await getReverseChronFeed([100, 101, 102], 10);
-			expect(page1.nextCursor).toBeDefined();
-			const page2 = await getReverseChronFeed(
-				[100, 101, 102],
-				10,
-				page1.nextCursor,
-			);
-			const seen = new Set(page1.items.map((row) => row.hash));
-			for (const row of page2.items) {
-				expect(seen.has(row.hash)).toBe(false);
-			}
-			expect(Number(page2.items[0].timestamp)).toBeLessThan(
-				Number(page1.items[9].timestamp),
-			);
-		});
-
-		it("treats an invalid cursor as absent", async () => {
-			const page = await getReverseChronFeed([100, 101, 102], 10, "v0:zzzz");
-			expect(page.items).toHaveLength(10);
-		});
-
-		it("omits deleted casts", async () => {
-			const fids = [100, 101, 102];
-			const withDeleted = await getReverseChronFeed(fids, 90);
-			expect(withDeleted.items.some((row) => row.hash === hash(6))).toBe(false);
 		});
 	});
 

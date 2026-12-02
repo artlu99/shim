@@ -9,7 +9,7 @@ import {
 import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
 import { syncChannelFeed } from "../lib/cast-sync.ts";
 import { getSentFromBySignerKey, getUserByFid } from "../lib/hydration.ts";
-import { getReverseChronFeed } from "../lib/sqlite.ts";
+import { getReverseChronIndex } from "../lib/reverse-chron.ts";
 import redis, { Ttl } from "../lib/redis.ts";
 import { makeFlightGuard, mapBatch } from "../lib/util.ts";
 import {
@@ -62,7 +62,7 @@ const feedRevalidations = makeFlightGuard();
 
 export const postReverseChronFeed = new Elysia().post(
 	"/reverse-chron",
-	async ({ body }) => {
+	async ({ body, set }) => {
 		const { fids, limit = 10, cursor } = body;
 		if (!fids || fids.length === 0) {
 			return {
@@ -70,11 +70,23 @@ export const postReverseChronFeed = new Elysia().post(
 				error: "Fids are required",
 			};
 		}
-		const { items: feedIdentifiers, nextCursor } = await getReverseChronFeed(
-			fids,
-			limit,
-			cursor,
-		);
+		let page;
+		try {
+			page = await getReverseChronIndex(fids, limit, cursor);
+		} catch (error) {
+			// a fid that failed without answering would read as "no casts":
+			// the whole timeline is withheld instead
+			console.error(
+				"reverse-chron: timeline outage:",
+				error instanceof Error ? error.message : JSON.stringify(error),
+			);
+			set.status = 503;
+			return {
+				success: false,
+				error: "reverse-chron: timeline outage",
+			};
+		}
+		const { items: feedIdentifiers, nextCursor } = page;
 
 		const feed: HydratedCast[] = sift(
 			await mapBatch(
@@ -141,6 +153,11 @@ export const postReverseChronFeed = new Elysia().post(
 		detail: {
 			tags: ["Feed"],
 			summary: "Reverse chron feed",
+			description:
+				"Newest casts across the given fids, read from Hypersnap at " +
+				"request time (cached for a minute per fid). Page with the " +
+				"returned cursor. A fid that fails without answering withholds " +
+				"the whole timeline with a 503 rather than dropping out of it.",
 			responses: {
 				200: {
 					description: "Returns a reverse chronological feed",
@@ -153,6 +170,10 @@ export const postReverseChronFeed = new Elysia().post(
 							}),
 						},
 					},
+				},
+				503: {
+					description:
+						"A fid's timeline could not be read — an outage, not an empty feed",
 				},
 			},
 		},

@@ -14,6 +14,7 @@ import {
 	hypersnapGatewayPool,
 	type HypersnapNodeLease,
 } from "./hypersnap-nodes.ts";
+import redis, { Ttl } from "./redis.ts";
 import { upsertCasts } from "./sqlite.ts";
 import { mapBatch, parseGatewayFid } from "./util.ts";
 
@@ -250,6 +251,120 @@ export const getHaatzCastsByFid = async (
 	}
 
 	return { casts, numNew };
+};
+
+/** One cast's place in a timeline: enough to order it and fetch it. */
+export interface FeedPointer {
+	fid: number;
+	hash: `0x${string}`;
+	timestamp: number;
+}
+
+/**
+ * One fid's newest casts at or before a point in time, as pointers.
+ * `oldest` is the timestamp of the oldest message the page held — removes
+ * included, since they fill page slots too — and `more` says whether the
+ * fid has messages beyond the page. A caller merging windows needs both
+ * to know how far down each fid's timeline is fully known.
+ */
+export interface CastWindow {
+	pointers: FeedPointer[];
+	oldest?: number;
+	more: boolean;
+}
+
+const isCastWindow = (value: unknown): value is CastWindow => {
+	const window = value as CastWindow | null;
+	return (
+		typeof window === "object" &&
+		window !== null &&
+		Array.isArray(window.pointers) &&
+		typeof window.more === "boolean"
+	);
+};
+
+/**
+ * The newest `count` messages of a fid (adds and removes) at or before
+ * `atOrBefore` (unix seconds), as a CastWindow. One unleased page: no
+ * pageToken is ever followed, so any node can answer. An unknown fid is a
+ * clean empty window; a non-ok answer THROWS — an outage, never an empty
+ * timeline.
+ *
+ * Cached through Redis (SHORT TTL), keyed by fid, count and bound. Only
+ * pointers are stored — a hundred-fid feed request stays in the low
+ * megabytes. Cache-leg failures degrade to a live fetch; an outage is
+ * never cached.
+ */
+export const getHaatzCastWindow = async (
+	fid: number,
+	count: number,
+	atOrBefore?: number,
+): Promise<CastWindow> => {
+	const stopTimestamp =
+		atOrBefore === undefined ? undefined : atOrBefore - FARCASTER_EPOCH;
+	if (stopTimestamp !== undefined && stopTimestamp < 0) {
+		return { pointers: [], more: false };
+	}
+
+	const cacheKey = `castwin:${fid}:${count}:${stopTimestamp ?? "head"}`;
+	try {
+		const cached = await redis().get<unknown>(cacheKey);
+		if (isCastWindow(cached)) {
+			return cached;
+		}
+	} catch (error) {
+		console.error(
+			"Error reading cast window cache:",
+			cacheKey,
+			error instanceof Error ? error.message : JSON.stringify(error),
+		);
+	}
+
+	const params = new URLSearchParams({
+		fid: String(fid),
+		pageSize: String(count),
+		reverse: "true",
+	});
+	if (stopTimestamp !== undefined) {
+		params.set("stopTimestamp", String(stopTimestamp));
+	}
+	const json = (await gatewayGet(`/v1/castsByFid?${params}`)) as
+		| GatewayPage<unknown>
+		| undefined;
+	const messages = Array.isArray(json?.messages) ? json.messages : [];
+
+	const pointers: FeedPointer[] = [];
+	let oldest: number | undefined;
+	for (const message of messages as GatewayMessage[]) {
+		const timestamp = message?.data?.timestamp;
+		if (typeof timestamp !== "number") continue;
+		oldest = oldest === undefined ? timestamp : Math.min(oldest, timestamp);
+		if (isCastAdd(message) && typeof message.hash === "string") {
+			pointers.push({
+				fid,
+				hash: with0x(message.hash),
+				timestamp: FARCASTER_EPOCH + timestamp,
+			});
+		}
+	}
+	const window: CastWindow = {
+		pointers,
+		oldest: oldest === undefined ? undefined : FARCASTER_EPOCH + oldest,
+		more:
+			messages.length >= count ||
+			(typeof json?.nextPageToken === "string" && json.nextPageToken !== ""),
+	};
+
+	try {
+		await redis().set(cacheKey, window, { ex: Ttl.SHORT });
+	} catch (error) {
+		console.error(
+			"Error writing cast window cache:",
+			cacheKey,
+			error instanceof Error ? error.message : JSON.stringify(error),
+		);
+	}
+	return window;
 };
 
 /**
