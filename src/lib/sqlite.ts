@@ -6,7 +6,6 @@ import {
 	SqliteAdapter,
 	SqliteIntrospector,
 	SqliteQueryCompiler,
-	sql,
 	type CompiledQuery,
 	type DatabaseConnection,
 	type Dialect,
@@ -235,18 +234,6 @@ export const upsertCasts = async (castsToUpsert: Cast[]) => {
 	return modified;
 };
 
-export const getCastByHash = async (hash: string) => {
-	const cast = await db()
-		.selectFrom("casts")
-		.selectAll()
-		.where("hash", "=", hash)
-		.where("deleted_at", "is", null)
-		.limit(1)
-		.executeTakeFirst();
-
-	return cast;
-};
-
 export const getCastByShortHash = async (shortHash: string) => {
 	const cast = await db()
 		.selectFrom("casts")
@@ -258,90 +245,8 @@ export const getCastByShortHash = async (shortHash: string) => {
 	return cast;
 };
 
-export const getStats = async (topN = 5) => {
-	const [totalStats, topFids] = await Promise.all([
-		db()
-			.selectFrom("casts")
-			.select((eb) => [
-				eb.fn.countAll().as("count"),
-				eb.fn.count("fid").distinct().as("numFids"),
-				eb.fn.min("timestamp").as("earliest"),
-				eb.fn.max("timestamp").as("latest"),
-			])
-			.executeTakeFirst(),
-		db()
-			.selectFrom("casts")
-			.select((eb) => [
-				"fid",
-				eb.fn.countAll().as("count"),
-				eb.fn.min("timestamp").as("earliest"),
-				eb.fn.max("timestamp").as("latest"),
-			])
-			.groupBy("fid")
-			.orderBy("count", "desc")
-			.limit(topN)
-			.execute(),
-	]);
-
-	return { total: totalStats, topFids };
-};
-
-const countOf = (value: unknown): number => {
-	const n = Number(value ?? 0);
-	return Number.isFinite(n) ? n : 0;
-};
-
 export const sqliteFilePath = (): string =>
 	process.env.SQLITE_PATH ?? DEFAULT_SQLITE_PATH;
-
-export interface InfoCounts {
-	casts: number;
-	liveCasts: number;
-	fids: number;
-}
-
-const RECENT_FIDS_SAMPLE_ROWS = 50_000;
-
-// Counts for /info. No username lookups, no top-N scan, and — this is
-// the part that matters — no aggregate over the corpus. Measured on the
-// fleet (2026-11-19): a single bare COUNT(*) costs 18ms at 396k rows,
-// 180s at 22.8M, and 432s at 23.4M; the old per-request exact queries
-// froze the event loop for that long on the big boxes. SQLite never
-// stores row counts, so an exact live count is always a full scan —
-// which means the question, not the storage, had to change. What
-// replaced it, per number:
-//
-// - casts / liveCasts: MAX(rowid) — an O(log n) B-tree seek, exact
-//   under the fleet's actual write discipline: inserts are append-only
-//   (a conflict-do-nothing upsert consumes no rowid) and nothing
-//   in-app writes deleted_at (casts == liveCasts measured on all three
-//   boxes). An out-of-band deletion drifts these upward — accepted.
-// - fids: DISTINCT fid over the 50k newest casts by timestamp. The
-//   partial index casts_timestamp_desc_idx is exactly (timestamp DESC)
-//   WHERE deleted_at IS NULL, so this walks 50k index entries and looks
-//   up fid — a fixed sample, at any corpus size. Timestamp order is the
-//   cast clock (values are fixed-width unix-second strings, so
-//   lexicographic DESC is chronological). A backfill appends old casts
-//   at the end of the table; those rows stay out of this window.
-//   A corpus-wide distinct count still has no cheap form.
-export const getInfoCounts = async (): Promise<InfoCounts> => {
-	const [maxRowid, recentFids] = await Promise.all([
-		sql`SELECT MAX(rowid) AS n FROM casts`.execute(db()),
-		sql`SELECT COUNT(DISTINCT fid) AS n FROM (
-				SELECT fid FROM casts
-				WHERE deleted_at IS NULL
-				ORDER BY timestamp DESC
-				LIMIT ${RECENT_FIDS_SAMPLE_ROWS}
-			)`.execute(db()),
-	]);
-	const row = maxRowid.rows[0] as { n: number | null } | undefined;
-	const fidRow = recentFids.rows[0] as { n: number | null } | undefined;
-	return {
-		casts: countOf(row?.n),
-		liveCasts: countOf(row?.n),
-		fids: countOf(fidRow?.n),
-	};
-};
 
 export const getLatestCastTimestamps = async (
 	fids: number[],

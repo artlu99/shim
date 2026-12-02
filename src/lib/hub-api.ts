@@ -1,6 +1,5 @@
 import { retry, sift } from "radash";
-import type { User } from "../types.ts";
-import type { Hex } from "viem";
+import type { Hex, User } from "../types.ts";
 import type {
 	CastAddMessage,
 	LinkAddMessage,

@@ -1,6 +1,6 @@
 import { retry } from "radash";
-import type { Hex } from "viem";
 import { HTTP_FAN_OUT_BATCH_SIZE } from "../constants.ts";
+import type { Hex } from "../types.ts";
 import { getVerifiedEthAddressesByFid } from "./hub-api.ts";
 import { outboundFetcher } from "./outbound.ts";
 import redis, { Ttl } from "./redis.ts";

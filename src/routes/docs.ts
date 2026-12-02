@@ -4,7 +4,7 @@ import { SHIM_VERSION } from "../version.ts";
 
 // Scalar does NOT fall back to the serving origin when the spec omits
 // `servers` (unlike Swagger UI): it renders host-less curl snippets like
-// `curl /stats`, which request a nothing host. The swagger plugin spreads
+// `curl /info`, which request a nothing host. The swagger plugin spreads
 // `documentation` into the spec on every /docs/json request, so an onRequest
 // hook can point this shared object at whichever origin renders the docs
 // (dev or a potato). x-forwarded-proto wins over request.url because

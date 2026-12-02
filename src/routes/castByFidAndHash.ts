@@ -1,7 +1,6 @@
 import { Elysia, t } from "elysia";
 import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
 import { getUserByFid } from "../lib/hydration.ts";
-import { getCastByHash, upsertCasts } from "../lib/sqlite.ts";
 import { getChannel, getChannelIdFromUrl } from "../lib/warpcast.ts";
 import { parseFid } from "../lib/util.ts";
 import { CastSchema } from "../types.ts";
@@ -27,8 +26,6 @@ export const getCastByFidAndHash = new Elysia().get(
 			.replace(/^0x/, "")
 			.toLowerCase()}`;
 
-		const castDbObj = await getCastByHash(hash);
-
 		let result;
 		try {
 			result = await getCastInEitherWorld(parsedFid, hash);
@@ -50,19 +47,6 @@ export const getCastByFidAndHash = new Elysia().get(
 			};
 		}
 		const { cast } = result;
-
-		if (!castDbObj) {
-			// seed the local index — a Hypersnap-only cast becomes warm
-			// for /h here too
-			try {
-				upsertCasts([cast]);
-			} catch (error) {
-				console.error(
-					"Error upserting single cast:",
-					error instanceof Error ? error.message : JSON.stringify(error),
-				);
-			}
-		}
 
 		const user = await getUserByFid(parsedFid);
 		const channelId = cast.parentUrl

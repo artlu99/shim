@@ -68,7 +68,7 @@ export const REMEMBERED_USER_MAX_ENTRIES = 512;
 // HTTP API on the node. Its /v2/farcaster/cast?type=hash endpoint is the
 // only open network source of hash-only cast resolution — canonical
 // Snapchain is keyed fid + hash everywhere, because the protocol's message
-// key is (fid, hash). /h falls back to it on a local-index miss.
+// key is (fid, hash). /h resolves through it.
 //
 // Both endpoints below are the single-node fallbacks. HYPERSNAP_NODES
 // (comma-separated base URLs, read in lib/hypersnap-nodes.ts) replaces

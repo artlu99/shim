@@ -19,7 +19,7 @@ const app = createApp()
 	.use(
 		cron({
 			name: "refresh-fids",
-			pattern: "0 8 * * * *", // minute 8 every hour
+			pattern: "0 8 */8 * * *", // minute 8, every 8 hours
 			run() {
 				processFids(livenessFids);
 			},

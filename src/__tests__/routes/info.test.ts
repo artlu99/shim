@@ -1,4 +1,3 @@
-import { DatabaseSync } from "node:sqlite";
 import { afterAll, describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -35,14 +34,8 @@ describe("/info", () => {
 		await closeDb();
 	});
 
-	it("reports version, resources, and database counts", async () => {
+	it("reports version and resources", async () => {
 		await upsertCasts([cast(1, 7), cast(2, 8)]);
-		const side = new DatabaseSync(dbPath);
-		side
-			.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?")
-			.run("1700000002", hash(2));
-		side.close();
-
 		const res = await new Elysia()
 			.use(info)
 			.handle(new Request("http://localhost/info"));
@@ -55,11 +48,6 @@ describe("/info", () => {
 				rssBytes: number;
 				sqliteBytes: number | null;
 			};
-			database: {
-				casts: number;
-				liveCasts: number;
-				fids: number;
-			};
 		};
 
 		expect(body.version).toBe("4.0.0");
@@ -67,13 +55,6 @@ describe("/info", () => {
 		expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false);
 		expect(body.resources.rssBytes).toBeGreaterThan(0);
 		expect(body.resources.sqliteBytes).toBeGreaterThan(0);
-		// liveCasts rides the rowid high-water mark with casts: it counts
-		// inserts, not live rows, so an out-of-band deletion drifts it
-		// upward — documented behavior, pinned here
-		expect(body.database).toEqual({
-			casts: 2,
-			liveCasts: 2,
-			fids: 1,
-		});
+		expect(body).not.toHaveProperty("database");
 	});
 });

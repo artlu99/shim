@@ -1,5 +1,9 @@
 import { t } from "elysia";
 
+// A 0x-prefixed hex string (addresses, hashes). Shared by the lib modules
+// that touch ETH addresses.
+export type Hex = `0x${string}`;
+
 // Protocol CastType (CastAddBody.type). Distinct from Hypersnap's client
 // `type` field (cast / cast-reply), which is not this enum.
 export type CastTypeName = "CAST" | "LONG_CAST" | "TEN_K_CAST";

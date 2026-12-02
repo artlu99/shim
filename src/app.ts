@@ -16,7 +16,6 @@ import {
 } from "./routes/feed.ts";
 import { postRefresh } from "./routes/refresh.ts";
 import { socialContract } from "./routes/social-contract.ts";
-import { stats } from "./routes/stats.ts";
 import { timestamp } from "./routes/timestamps.ts";
 
 /*
@@ -47,7 +46,6 @@ export const createApp = () => {
 		.use(docs)
 		.use(info)
 		.use(hypersnapNext)
-		.use(stats)
 		.use(fu)
 		.use(socialContract)
 		.use(getAllCastsAndRepliesByUsername)
