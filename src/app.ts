@@ -10,6 +10,7 @@ import { docs } from "./routes/docs.ts";
 import { fu } from "./routes/f-u.ts";
 import { hypersnapNext } from "./routes/hypersnapNext.ts";
 import { info } from "./routes/info.ts";
+import { refresh } from "./routes/refresh.ts";
 import {
 	getReverseChronChannelFeed,
 	postReverseChronFeed,
@@ -53,6 +54,7 @@ export const createApp = () => {
 		.use(getCastByWarpcastUri)
 		.use(getReverseChronChannelFeed)
 		.use(postReverseChronFeed)
+		.use(refresh)
 		.use(timestamp)
 		.get("/health", () => "OK")
 		.get(
