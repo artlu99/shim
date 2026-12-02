@@ -3,7 +3,7 @@ import { sift } from "radash";
 import {
 	FEED_DEFAULT_PAGE_SIZE,
 	HTTP_FAN_OUT_BATCH_SIZE,
-	MAX_REFRESH_FIDS,
+	MAX_FEED_FIDS,
 	MAX_REVERSE_CHRON_LIMIT,
 } from "../constants.ts";
 import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
@@ -144,7 +144,7 @@ export const postReverseChronFeed = new Elysia().post(
 	},
 	{
 		body: t.Object({
-			fids: t.Array(t.Number(), { maxItems: MAX_REFRESH_FIDS }),
+			fids: t.Array(t.Number(), { maxItems: MAX_FEED_FIDS }),
 			limit: t.Optional(
 				t.Number({ default: 10, maximum: MAX_REVERSE_CHRON_LIMIT }),
 			),

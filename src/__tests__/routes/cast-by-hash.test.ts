@@ -10,8 +10,7 @@ import {
 } from "vitest";
 import type { Cast, User } from "../../types.ts";
 
-// Every network leg is spied so no test reaches Hypersnap or Warpcast, and
-// /h never touches the sqlite store.
+// Every network leg is spied so no test reaches Hypersnap or Warpcast.
 
 const FULL = `0x${"ab".repeat(20)}` as const;
 

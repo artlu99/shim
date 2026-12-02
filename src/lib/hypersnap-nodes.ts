@@ -30,8 +30,8 @@ import {
 	minted by the node that answered the page before, and a walk that
 	changed nodes mid-flight could land on one still catching up: the
 	token would point past its head, the page would come back empty, and
-	the walk would end early believing it had run dry — for corpus sync
-	that silently seals the watermark short. So a walk takes a lease on
+	the walk would end early believing it had run dry and answer a short
+	timeline as if it were whole. So a walk takes a lease on
 	one node and keeps it; the next walk takes the next node.
 
 	Rotation alone would make one sick node fail one call in the
@@ -50,7 +50,7 @@ import {
 	by a lease that was rescued during that page cannot be told apart
 	from a walk that is over. The lease records the rescue (rescued);
 	walkers reset it per page and treat an empty rescued page as the
-	outage it may be — throw, never seal a short watermark.
+	outage it may be — throw, never answer short.
 */
 
 /**
@@ -282,7 +282,7 @@ export const hypersnapClientPool: HypersnapNodePool = poolFor(
 	HYPERSNAP_API_ENDPOINT,
 );
 
-/** /v1 — the snapchain HTTP JSON gateway: corpus sync, users, graph, proofs */
+/** /v1 — the snapchain HTTP JSON gateway: cast walks, users, proofs */
 export const hypersnapGatewayPool: HypersnapNodePool = poolFor(
 	HAATZ_GATEWAY_ENDPOINT,
 );

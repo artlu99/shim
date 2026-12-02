@@ -4,7 +4,7 @@ import * as haatzGateway from "../../lib/haatz-gateway.ts";
 const { syncCastsByFid, syncChannelFeed } =
 	await import("../../lib/cast-sync.ts");
 
-const result = { casts: [], numNew: 0 } as Awaited<
+const result = { casts: [] } as Awaited<
 	ReturnType<typeof haatzGateway.getHaatzCastsByFid>
 >;
 
@@ -28,7 +28,7 @@ describe("syncCastsByFid", () => {
 		const { casts } = await syncCastsByFid(1);
 
 		expect(casts).toHaveLength(1);
-		expect(haatz).toHaveBeenCalledWith(1, undefined, undefined, undefined);
+		expect(haatz).toHaveBeenCalledWith(1, undefined);
 	});
 
 	test("a clean empty Hypersnap answer is the miss", async () => {
@@ -41,16 +41,14 @@ describe("syncCastsByFid", () => {
 		expect(casts).toEqual([]);
 	});
 
-	test("watermark and upsert options travel through", async () => {
+	test("the message cap travels through", async () => {
 		haatz = vi
 			.spyOn(haatzGateway, "getHaatzCastsByFid")
 			.mockImplementation(async () => result);
 
-		await syncCastsByFid(528, 500, 1759000000, { upsert: true });
+		await syncCastsByFid(528, 500);
 
-		expect(haatz).toHaveBeenCalledWith(528, 500, 1759000000, {
-			upsert: true,
-		});
+		expect(haatz).toHaveBeenCalledWith(528, 500);
 	});
 
 	test("a Hypersnap outage throws — never a silent empty world", async () => {
@@ -74,12 +72,7 @@ describe("syncCastsByFid", () => {
 		const { casts } = await syncCastsByFid(NATIVE_FID);
 
 		expect(casts).toEqual([]);
-		expect(haatz).toHaveBeenCalledWith(
-			NATIVE_FID,
-			undefined,
-			undefined,
-			undefined,
-		);
+		expect(haatz).toHaveBeenCalledWith(NATIVE_FID, undefined);
 	});
 });
 

@@ -1,20 +1,17 @@
 import { getHaatzCastsByFid, getHaatzChannelFeed } from "./haatz-gateway.ts";
 
 /*
-	Corpus growth and channel feeds pull from Hypersnap's /v1 gateway only.
+	Cast walks and channel feeds pull from Hypersnap's /v1 gateway only.
 	A clean empty answer is a miss; a Hypersnap outage throws and callers
-	fail loudly. A silent "empty" during an outage would be a lie the
-	corpus keeps.
+	fail loudly. A silent "empty" during an outage would be a lie.
 */
 
 export const syncCastsByFid = async (
 	fid: number,
 	maxMessages?: number,
-	sinceTimestamp?: number,
-	options?: { upsert?: boolean },
 ) => {
 	try {
-		return await getHaatzCastsByFid(fid, maxMessages, sinceTimestamp, options);
+		return await getHaatzCastsByFid(fid, maxMessages);
 	} catch (error) {
 		throw new Error(
 			`cast sync outage for fid ${fid}: ${

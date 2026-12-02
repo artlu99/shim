@@ -2,7 +2,6 @@ import { retry, sift } from "radash";
 import type { Hex, User } from "../types.ts";
 import type {
 	CastAddMessage,
-	LinkAddMessage,
 	PaginatedMessagesResponse,
 	UserDataAddMessage,
 	UserNameProof,
@@ -695,86 +694,6 @@ export const getUsernameByFid = async (
 	// Hub preferred name (USER_DATA_TYPE_USERNAME). A missing message is
 	// null on the user and undefined here, which /u reports as missing.
 	return user?.username ?? undefined;
-};
-
-const targetFidsFromLinkMessages = (messages: LinkAddMessage[]): number[] =>
-	sift(
-		messages.map((m) =>
-			// haatz may serialize native target fids as decimal strings
-			parseGatewayFid(m.data?.linkBody?.targetFid),
-		),
-	);
-
-/**
- * The fork-aware following-graph primitive. Hypersnap is primary;
- * Snapchain is consulted on a clean empty haatz answer or a haatz outage
- * — except for native fids, which cannot exist on Snapchain. A total
- * outage THROWS: an empty array used to mean "follows nobody" and hid
- * hub failures from /refresh's username→followees walk.
- */
-export const getFollowingByFid = async (
-	fid: number,
-	maxPages = 10,
-): Promise<number[]> => {
-	const uri = `/v1/linksByFid?fid=${fid}&reverse=false&link_type=follow`;
-
-	let haatzError: unknown;
-	let haatzFollows: number[] | undefined;
-	try {
-		const messages = await cachedHaatzPaginatedGet<LinkAddMessage>(
-			uri,
-			Ttl.FEED,
-			1000,
-			maxPages,
-		);
-		haatzFollows = targetFidsFromLinkMessages(messages);
-		if (haatzFollows.length > 0) {
-			return haatzFollows;
-		}
-	} catch (error) {
-		haatzError = error;
-		console.error(
-			"getFollowingByFid: haatz gateway unavailable, falling back to snapchain:",
-			fid,
-			error instanceof Error ? error.message : JSON.stringify(error),
-		);
-	}
-
-	if (isNativeFid(fid)) {
-		if (haatzError !== undefined) {
-			throw new Error(
-				`following lookup outage for fid ${fid}: ${
-					haatzError instanceof Error
-						? haatzError.message
-						: JSON.stringify(haatzError)
-				}`,
-			);
-		}
-		return haatzFollows ?? [];
-	}
-
-	try {
-		const messages = await cachedFetcherPaginatedGet<LinkAddMessage>(
-			uri,
-			Ttl.FEED,
-			1000,
-			maxPages,
-		);
-		return targetFidsFromLinkMessages(messages);
-	} catch (error) {
-		console.error(
-			"Error fetching following by fid:",
-			fid,
-			error instanceof Error ? error.message : JSON.stringify(error),
-		);
-		// Empty haatz sent us here — a crackle outage must not become
-		// "follows nobody". If haatz also failed, both worlds are down.
-		const parts = [haatzError, error]
-			.filter((e) => e !== undefined)
-			.map((e) => (e instanceof Error ? e.message : JSON.stringify(e)))
-			.join(" | ");
-		throw new Error(`following lookup outage for fid ${fid}: ${parts}`);
-	}
 };
 
 // The body typing is a white lie because it was deserialized over http

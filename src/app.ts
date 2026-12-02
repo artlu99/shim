@@ -14,7 +14,6 @@ import {
 	getReverseChronChannelFeed,
 	postReverseChronFeed,
 } from "./routes/feed.ts";
-import { postRefresh } from "./routes/refresh.ts";
 import { socialContract } from "./routes/social-contract.ts";
 import { timestamp } from "./routes/timestamps.ts";
 
@@ -54,7 +53,6 @@ export const createApp = () => {
 		.use(getCastByWarpcastUri)
 		.use(getReverseChronChannelFeed)
 		.use(postReverseChronFeed)
-		.use(postRefresh)
 		.use(timestamp)
 		.get("/health", () => "OK")
 		.get(

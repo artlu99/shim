@@ -15,17 +15,16 @@ import {
 	type HypersnapNodeLease,
 } from "./hypersnap-nodes.ts";
 import redis, { Ttl } from "./redis.ts";
-import { upsertCasts } from "./sqlite.ts";
 import { mapBatch, parseGatewayFid } from "./util.ts";
 
 /*
 	The haatz node serves the snapchain /v1 HTTP JSON gateway on 443 — the
-	same surface snapchain exposes on 3381 (crackle.farcaster.xyz). Corpus
-	sync and channel feeds travel over HTTPS /v1:
+	same surface snapchain exposes on 3381 (crackle.farcaster.xyz). Cast
+	walks, timelines and channel feeds travel over HTTPS /v1:
 
 	- /v1/castsByFid carries BOTH cast adds and removes, full message
 	  shape (signer, mentions + positions), reverse=true newest-first,
-	  startTimestamp inclusive of the watermark second.
+	  stopTimestamp an inclusive upper bound in that order.
 	- /v1/castsByParent answers channel feeds.
 	- An unknown fid is 200 with zero messages and an empty page token —
 	  a clean miss. Any non-ok answer is an outage and THROWS; cast-sync
@@ -179,26 +178,17 @@ interface GatewayPage<T> {
 }
 
 /**
- * The fid's casts as the Hypersnap world holds them: incremental via the
- * watermark (server-side startTimestamp), result-capped, removes filtered,
- * upsert off unless asked. Throws on outage — an empty message list is
- * the only miss.
+ * Every message (adds and removes) of a fid, newest first, up to
+ * `messageCap`. One node for the whole walk — its pageTokens are that
+ * node's. Leased lazily on the first page that actually travels, so a
+ * clamped walk that sends no pages never turns the rotation.
  */
-export const getHaatzCastsByFid = async (
+const collectFidMessages = async (
 	fid: number,
-	maxMessages = CASTS_AND_REPLIES_DEFAULT_PAGE_SIZE,
-	sinceTimestamp?: number,
-	options?: { upsert?: boolean },
-): Promise<{ casts: Cast[]; numNew: number }> => {
-	const startTimestamp =
-		sinceTimestamp !== undefined ? sinceTimestamp - FARCASTER_EPOCH : undefined;
-	const messageCap = Math.min(Math.max(0, maxMessages), MAX_SYNC_MESSAGES);
-
-	// one node for the whole walk — its pageTokens are that node's.
-	// Leased lazily on the first page that actually travels, so a clamped
-	// walk that sends no pages never turns the rotation.
+	messageCap: number,
+): Promise<unknown[]> => {
 	let lease: HypersnapNodeLease | undefined;
-	const messages = await collectPagedMessages<unknown, string>(
+	return collectPagedMessages<unknown, string>(
 		async ({ pageToken, pageSize }) => {
 			lease ??= hypersnapGatewayPool.lease();
 			const params = new URLSearchParams({
@@ -206,9 +196,6 @@ export const getHaatzCastsByFid = async (
 				pageSize: String(pageSize),
 				reverse: "true",
 			});
-			if (startTimestamp !== undefined) {
-				params.set("startTimestamp", String(startTimestamp));
-			}
 			if (pageToken) {
 				params.set("pageToken", pageToken);
 			}
@@ -220,8 +207,7 @@ export const getHaatzCastsByFid = async (
 				// the answerer did not mint the pageToken — if it is still
 				// catching up, its empty page is indistinguishable from the
 				// walk being over. That is an outage, never a dry verdict:
-				// throw so the sync fails loudly instead of sealing a short
-				// watermark.
+				// throw so the read fails loudly instead of answering short.
 				throw new Error(
 					`gateway answered an empty page to a rescued walk for fid ${fid}`,
 				);
@@ -237,6 +223,19 @@ export const getHaatzCastsByFid = async (
 		messageCap,
 		CASTS_AND_REPLIES_DEFAULT_PAGE_SIZE,
 	);
+};
+
+/**
+ * The fid's casts as the Hypersnap world holds them: newest first,
+ * result-capped, removes filtered. Throws on outage — an empty message
+ * list is the only miss.
+ */
+export const getHaatzCastsByFid = async (
+	fid: number,
+	maxMessages = CASTS_AND_REPLIES_DEFAULT_PAGE_SIZE,
+): Promise<{ casts: Cast[] }> => {
+	const messageCap = Math.min(Math.max(0, maxMessages), MAX_SYNC_MESSAGES);
+	const messages = await collectFidMessages(fid, messageCap);
 
 	const adds = messages.filter(isCastAdd);
 	// hydrateText fans out per mention — bound the page wave like feeds do
@@ -245,12 +244,74 @@ export const getHaatzCastsByFid = async (
 	);
 	console.log(`got ${casts.length} casts from haatz gateway for fid ${fid}`);
 
-	let numNew = 0;
-	if (options?.upsert) {
-		numNew = await upsertCasts(casts);
+	return { casts };
+};
+
+const HASH_PREFIX_MISS = { miss: true };
+
+const isHashPrefixMiss = (value: unknown): boolean =>
+	typeof value === "object" &&
+	value !== null &&
+	(value as typeof HASH_PREFIX_MISS).miss === true;
+
+/**
+ * The full hash of a fid's cast that starts with `prefix` (0x-prefixed,
+ * lowercase), looking through the fid's newest `lookback` messages. No
+ * network API accepts a short hash, so this walks the fid's timeline and
+ * compares raw hashes — only the match is ever converted. undefined is a
+ * clean miss (no such cast within the lookback); an outage THROWS.
+ *
+ * Cached through Redis: a resolved prefix is stable (LONG TTL), a miss is
+ * cached briefly (SHORT) so a repeated bad link does not re-walk the
+ * timeline. An outage is never cached; cache-leg failures degrade to a
+ * live walk.
+ */
+export const getHaatzHashByPrefix = async (
+	fid: number,
+	prefix: `0x${string}`,
+	lookback: number,
+): Promise<`0x${string}` | undefined> => {
+	const cacheKey = `hashprefix:${fid}:${prefix}`;
+	try {
+		const cached = await redis().get<unknown>(cacheKey);
+		if (isHashPrefixMiss(cached)) {
+			return undefined;
+		}
+		if (typeof cached === "string" && cached.startsWith(prefix)) {
+			return cached as `0x${string}`;
+		}
+	} catch (error) {
+		console.error(
+			"Error reading hash prefix cache:",
+			cacheKey,
+			error instanceof Error ? error.message : JSON.stringify(error),
+		);
 	}
 
-	return { casts, numNew };
+	const messageCap = Math.min(Math.max(0, lookback), MAX_SYNC_MESSAGES);
+	const messages = (await collectFidMessages(fid, messageCap)) as GatewayMessage[];
+	const match = messages.find(
+		(message) =>
+			isCastAdd(message) &&
+			typeof message.hash === "string" &&
+			with0x(message.hash).startsWith(prefix),
+	);
+	const hash = match?.hash === undefined ? undefined : with0x(match.hash);
+
+	try {
+		if (hash) {
+			await redis().set(cacheKey, hash, { ex: Ttl.LONG });
+		} else {
+			await redis().set(cacheKey, HASH_PREFIX_MISS, { ex: Ttl.SHORT });
+		}
+	} catch (error) {
+		console.error(
+			"Error writing hash prefix cache:",
+			cacheKey,
+			error instanceof Error ? error.message : JSON.stringify(error),
+		);
+	}
+	return hash;
 };
 
 /** One cast's place in a timeline: enough to order it and fetch it. */
@@ -368,13 +429,13 @@ export const getHaatzCastWindow = async (
 };
 
 /**
- * The channel feed as the Hypersnap world holds it. One page of `limit`;
- * upserts so the corpus grows behind the feed. Throws on outage.
+ * The channel feed as the Hypersnap world holds it. One page of `limit`.
+ * Throws on outage.
  */
 export const getHaatzChannelFeed = async (
 	parentUrl: string,
 	limit = 25,
-): Promise<{ casts: Cast[]; numNew: number }> => {
+): Promise<{ casts: Cast[] }> => {
 	const params = new URLSearchParams({
 		url: parentUrl,
 		pageSize: String(limit),
@@ -392,7 +453,5 @@ export const getHaatzChannelFeed = async (
 		`got ${casts.length} casts from haatz gateway for parentUrl ${parentUrl}`,
 	);
 
-	const numNew = await upsertCasts(casts);
-
-	return { casts, numNew };
+	return { casts };
 };

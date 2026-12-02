@@ -129,7 +129,7 @@ const spliceMentionUsernames = (
  * in here at those UTF-8 byte offsets, and mentionsPositions records the
  * range starts. Callers should prefer re-fetching the canonical cast from
  * the hub once the fid is known — this mapping exists for the fallback
- * answer and for upserting the hash → fid row into SQLite.
+ * answer.
  */
 export const hypersnapCastToCast = (raw: unknown): Cast | undefined => {
 	if (typeof raw !== "object" || raw === null) return undefined;
@@ -209,7 +209,7 @@ export const hypersnapCastToCast = (raw: unknown): Cast | undefined => {
  * warm /h lookup and every /reverse-chron item paid a live HTTPS call,
  * forever. 404s are negatively cached the way the Warpcast client caches
  * its 404s (sentinel object — Redis cannot store a bare null): a
- * Snapchain-world hash absent from the local corpus is unresolvable by
+ * Snapchain-world hash absent from Hypersnap's world is unresolvable by
  * hash alone and would otherwise re-hit the live index on every request,
  * indefinitely. An outage or a malformed answer is never cached — the
  * throw stands, and the next caller retries the network. Cache-leg

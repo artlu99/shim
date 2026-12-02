@@ -1,6 +1,5 @@
 import type {
 	CastAddMessage,
-	LinkAddMessage,
 	UserDataAddMessage,
 	UserNameProof,
 	VerificationAddAddressMessage,
@@ -8,7 +7,6 @@ import type {
 
 export type {
 	CastAddMessage,
-	LinkAddMessage,
 	UserDataAddMessage,
 	UserNameProof,
 	VerificationAddAddressMessage,

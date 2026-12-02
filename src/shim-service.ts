@@ -1,8 +1,5 @@
-import { cron } from "@elysiajs/cron";
 import type { Elysia } from "elysia";
 import { createApp } from "./app.ts";
-import { processFids } from "./routes/refresh.ts";
-import { livenessFids } from "./static/artlu.ts";
 
 /*
 	shim's entry point: Node 26 runs the TypeScript directly (native type
@@ -14,28 +11,9 @@ const port = Number(process.env.PORT || 3000);
 // the running server, as listen() hands it back (see the callback below)
 let served: NonNullable<Elysia["server"]> | undefined;
 
-const app = createApp()
-	.onStart(() => console.log(`🦊 Elysia is running on port ${port}`))
-	.use(
-		cron({
-			name: "refresh-fids",
-			pattern: "0 8 */8 * * *", // minute 8, every 8 hours
-			run() {
-				processFids(livenessFids);
-			},
-		}),
-	)
-	.use(
-		cron({
-			name: "heartbeat",
-			pattern: "0 0 */8 * * *", // every 8 hours
-			run() {
-				const memoryUsage = process.memoryUsage();
-				const rss = Math.round(memoryUsage.rss / 1024 / 1024);
-				console.log(`Resident Set Size: ${rss}MB`);
-			},
-		}),
-	);
+const app = createApp().onStart(() =>
+	console.log(`🦊 Elysia is running on port ${port}`),
+);
 
 // Every route is registered before listen(): the Node adapter hands the
 // server its handler here and does not pick up routes added later.

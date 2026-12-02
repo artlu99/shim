@@ -1,7 +1,6 @@
 import { afterEach, describe, expect, vi, test } from "vitest";
 import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes.ts";
 import * as hubApi from "../../lib/hub-api.ts";
-import * as sqlite from "../../lib/sqlite.ts";
 
 // fixture trimmed from a live haatz.quilibrium.com /v1/castsByFid answer
 // (2026-11-12); timestamp is hub-time seconds since the Farcaster epoch
@@ -55,7 +54,6 @@ const originalFetch = globalThis.fetch;
 const { gatewayCastToCast, getHaatzCastsByFid, getHaatzChannelFeed } =
 	await import("../../lib/haatz-gateway.ts");
 
-let upsertSpy: ReturnType<typeof vi.spyOn>;
 let hydrateSpy: ReturnType<typeof vi.spyOn>;
 let addressSpy: ReturnType<typeof vi.spyOn>;
 let leaseSpy: ReturnType<typeof vi.spyOn>;
@@ -64,7 +62,6 @@ let poolFetchSpy: ReturnType<typeof vi.spyOn>;
 afterEach(() => {
 	// only the spies this file's tests actually stubbed exist — a restoring
 	// crash in afterEach marks every test in the file failed
-	upsertSpy?.mockRestore();
 	hydrateSpy?.mockRestore();
 	addressSpy?.mockRestore();
 	leaseSpy?.mockRestore();
@@ -191,9 +188,6 @@ describe("gatewayCastToCast", () => {
 describe("getHaatzCastsByFid", () => {
 	test("walks pages, filters removes, and stops at an empty token", async () => {
 		stubHydration();
-		upsertSpy = vi
-			.spyOn(sqlite, "upsertCasts")
-			.mockImplementation(async () => 2);
 		let call = 0;
 		const urls: string[] = [];
 		stubFetch(async (url) => {
@@ -208,12 +202,9 @@ describe("getHaatzCastsByFid", () => {
 			return Response.json({ messages: [ADD_MESSAGE], nextPageToken: "" });
 		});
 
-		const { casts, numNew } = await getHaatzCastsByFid(3854, 100, undefined, {
-			upsert: true,
-		});
+		const { casts } = await getHaatzCastsByFid(3854, 100);
 
 		expect(casts).toHaveLength(2); // the remove never becomes a cast
-		expect(numNew).toBe(2);
 		expect(urls).toHaveLength(2);
 		expect(urls[0]).toContain("/v1/castsByFid?fid=3854");
 		expect(urls[0]).toContain("reverse=true");
@@ -221,34 +212,13 @@ describe("getHaatzCastsByFid", () => {
 		expect(urls[1]).toContain("pageToken=tok1");
 	});
 
-	test("encodes the watermark as hub-time startTimestamp", async () => {
+	test("an empty answer is a clean miss", async () => {
 		stubHydration();
-		upsertSpy = vi
-			.spyOn(sqlite, "upsertCasts")
-			.mockImplementation(async () => 0);
-		const urls: string[] = [];
-		stubFetch(async (url) => {
-			urls.push(url);
-			return Response.json({ messages: [], nextPageToken: "" });
-		});
-
-		await getHaatzCastsByFid(3854, 100, 1609459200 + 500);
-
-		expect(urls[0]).toContain("startTimestamp=500");
-	});
-
-	test("an empty answer is a clean miss, upserting nothing", async () => {
-		stubHydration();
-		upsertSpy = vi
-			.spyOn(sqlite, "upsertCasts")
-			.mockImplementation(async () => 0);
 		stubFetch(async () => Response.json({ messages: [], nextPageToken: "" }));
 
-		const { casts, numNew } = await getHaatzCastsByFid(3854);
+		const { casts } = await getHaatzCastsByFid(3854);
 
 		expect(casts).toEqual([]);
-		expect(numNew).toBe(0);
-		expect(upsertSpy).not.toHaveBeenCalled();
 	});
 
 	test("throws on a non-ok answer — an outage, never an empty world", async () => {
@@ -347,35 +317,26 @@ describe("getHaatzCastsByFid: node rotation", () => {
 });
 
 describe("getHaatzChannelFeed", () => {
-	test("answers one page and always upserts", async () => {
+	test("answers one page", async () => {
 		stubHydration();
-		upsertSpy = vi
-			.spyOn(sqlite, "upsertCasts")
-			.mockImplementation(async () => 1);
 		const urls: string[] = [];
 		stubFetch(async (url) => {
 			urls.push(url);
 			return Response.json({ messages: [ADD_MESSAGE], nextPageToken: "tok" });
 		});
 
-		const { casts, numNew } = await getHaatzChannelFeed(
+		const { casts } = await getHaatzChannelFeed(
 			"https://warpcast.com/~/channel/india",
 			3,
 		);
 
 		expect(casts).toHaveLength(1);
-		expect(numNew).toBe(1);
-		expect(upsertSpy).toHaveBeenCalled();
 		expect(urls[0]).toContain("/v1/castsByParent?url=");
 		expect(urls[0]).toContain("pageSize=3");
 	});
 
 	test("a one-off page is not leased — it takes the next node in rotation", async () => {
 		stubHydration();
-		// a feed always upserts — keep the fixture out of the real store
-		upsertSpy = vi
-			.spyOn(sqlite, "upsertCasts")
-			.mockImplementation(async () => 0);
 		const asked = stubRotation(() => ({
 			messages: [ADD_MESSAGE],
 			nextPageToken: "",

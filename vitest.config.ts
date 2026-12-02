@@ -23,10 +23,9 @@ const envTest = (() => {
 export default defineConfig({
 	test: {
 		// A fresh process and module graph per file (vitest's default, written
-		// out so a change is deliberate). Two files set process.env at module
-		// scope (SQLITE_PATH, SHIM_GIT_SHA) while the db()/redis() singletons
-		// are per-process state; isolate: false would carry the env across
-		// files.
+		// out so a change is deliberate). A file sets process.env at module
+		// scope (SHIM_GIT_SHA) while the redis() singleton is per-process
+		// state; isolate: false would carry the env across files.
 		pool: "forks",
 		isolate: true,
 		env: envTest,

@@ -16,14 +16,6 @@ COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json ./
 COPY src ./src
 
-# SQLite store lives here (SQLITE_PATH=/app/data/shim.sqlite, compose volume
-# shimdata). The dir must EXIST and be owned by the image user: docker seeds
-# a fresh named volume by copying this path's ownership — a mount point
-# created at attach time would be root-owned and the app would die with
-# EACCES on first write. `node` is uid/gid 1000 on Alpine, the same ids the
-# previous Debian image used, so an existing shimdata volume keeps working.
-RUN mkdir -p /app/data && chown node:node /app/data
-
 ENV NODE_ENV=production
 ENV TZ=UTC
 ENV PORT=3000

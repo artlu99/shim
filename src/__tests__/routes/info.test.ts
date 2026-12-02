@@ -1,41 +1,14 @@
-import { afterAll, describe, expect, it } from "vitest";
-import { mkdtempSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { describe, expect, it } from "vitest";
 import { Elysia } from "elysia";
-import type { Cast } from "../../types.ts";
 
-// Set before the store singleton and version module load. These imports
-// are dynamic so the assignments above them actually run first.
-const dbPath = join(mkdtempSync(join(tmpdir(), "shim-info-")), "test.sqlite");
-process.env.SQLITE_PATH = dbPath;
+// Set before the version module loads; the import is dynamic so the
+// assignment above it actually runs first.
 process.env.SHIM_GIT_SHA = "abc1234";
 
 const { info } = await import("../../routes/info.ts");
-const { closeDb, upsertCasts } = await import("../../lib/sqlite.ts");
-
-const hash = (n: number): `0x${string}` =>
-	`0x${n.toString(16).padStart(8, "0")}${"a".repeat(32)}`;
-
-const cast = (n: number, fid: number): Cast => ({
-	fid,
-	hash: hash(n),
-	text: null,
-	rawText: null,
-	embeds: [],
-	mentions: [],
-	mentionsPositions: [],
-	timestamp: 1700000000 + n,
-	signer: `0x${"0".repeat(40)}`,
-});
 
 describe("/info", () => {
-	afterAll(async () => {
-		await closeDb();
-	});
-
 	it("reports version and resources", async () => {
-		await upsertCasts([cast(1, 7), cast(2, 8)]);
 		const res = await new Elysia()
 			.use(info)
 			.handle(new Request("http://localhost/info"));
@@ -44,17 +17,18 @@ describe("/info", () => {
 			version: string;
 			gitSha: string;
 			startedAt: string;
-			resources: {
-				rssBytes: number;
-				sqliteBytes: number | null;
-			};
+			resources: { rssBytes: number };
 		};
 
 		expect(body.version).toBe("4.0.0");
 		expect(body.gitSha).toBe("abc1234");
 		expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false);
 		expect(body.resources.rssBytes).toBeGreaterThan(0);
-		expect(body.resources.sqliteBytes).toBeGreaterThan(0);
-		expect(body).not.toHaveProperty("database");
+		expect(body).toEqual({
+			version: "4.0.0",
+			gitSha: "abc1234",
+			startedAt: body.startedAt,
+			resources: { rssBytes: body.resources.rssBytes },
+		});
 	});
 });

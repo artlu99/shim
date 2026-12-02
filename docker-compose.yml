@@ -1,5 +1,5 @@
-# Default keeps an existing single-user volume named shim. A second account
-# sets COMPOSE_PROJECT_NAME in its own .env (install.sh writes shim-<user>).
+# Default project name is shim. A second account sets COMPOSE_PROJECT_NAME
+# in its own .env (install.sh writes shim-<user>).
 name: ${COMPOSE_PROJECT_NAME:-shim}
 
 services:
@@ -11,9 +11,6 @@ services:
     restart: unless-stopped
     env_file: .env
     environment:
-      # SQLite store path on the shimdata volume below; .env must NOT set
-      # SQLITE_PATH (compose wins, but keep the two from drifting)
-      SQLITE_PATH: /app/data/shim.sqlite
       # Compose-network Redis. .env may set REDIS_URL for bare-metal
       # `npm run dev`; inside the stack this wins so the app always hits the
       # sibling service.
@@ -26,9 +23,6 @@ services:
     depends_on:
       redis:
         condition: service_healthy
-    volumes:
-      # SQLite store (casts) — survives container rebuilds and reboots
-      - shimdata:/app/data
     healthcheck:
       # BusyBox wget: -q keeps progress out of the health log, -T bounds the
       # fetch, and any non-zero exit fails the probe. The interval/retries
@@ -74,6 +68,3 @@ services:
       start_period: 5s
       retries: 3
     # no ports: reachable only on the compose network
-
-volumes:
-  shimdata:
