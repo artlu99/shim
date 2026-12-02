@@ -9,7 +9,7 @@ describeLive("Social Contract Routes", () => {
 	const app = new Elysia().use(socialContract);
 
 	describe("GET /signed/:fid", () => {
-		// live suite: cold lmdis caches fan each fid out over the hub
+		// live suite: cold caches fan each fid out over the hub
 		// (verifications) + Base RPC (balanceOf) — well past vitest's 5s
 		// default
 		it("should get social contract signature by fid", async () => {

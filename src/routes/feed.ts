@@ -8,11 +8,7 @@ import {
 } from "../constants.ts";
 import { getCastInEitherWorld } from "../lib/cast-lookup.ts";
 import { syncChannelFeed } from "../lib/cast-sync.ts";
-import {
-	getSentFromBySignerKey,
-	getUserByFid,
-	stripLegacyProNft,
-} from "../lib/hydration.ts";
+import { getSentFromBySignerKey, getUserByFid } from "../lib/hydration.ts";
 import { getReverseChronFeed } from "../lib/sqlite.ts";
 import redis, { Ttl } from "../lib/redis.ts";
 import { makeFlightGuard, mapBatch } from "../lib/util.ts";
@@ -185,12 +181,7 @@ export const getReverseChronChannelFeed = new Elysia().get(
 
 		// Get cached data if available
 		const cacheResponse = await cacheClient.get(cacheKey);
-		let feed: HydratedCast[] = cacheResponse
-			? (cacheResponse as HydratedCast[]).map((cast) => ({
-					...cast,
-					user: stripLegacyProNft(cast.user),
-				}))
-			: [];
+		let feed: HydratedCast[] = cacheResponse ? (cacheResponse as HydratedCast[]) : [];
 
 		// If we have cached data, trigger background revalidation
 		if (cacheResponse) {

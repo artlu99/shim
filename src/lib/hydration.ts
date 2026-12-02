@@ -7,13 +7,6 @@ import { getUserInEitherWorld, getUserPrimaryAddress } from "./hub-api.ts";
 import redis, { Ttl } from "./redis.ts";
 import { mapBatch } from "./util.ts";
 
-// Drop legacy user.proNft from Redis hits written before the field was removed.
-// Also used for nested users inside channelFeed:* cache entries.
-export const stripLegacyProNft = (user: User & { proNft?: unknown }): User => {
-	const { proNft: _removed, ...rest } = user;
-	return rest;
-};
-
 // Redis returns the raw string when JSON.parse fails, so verify the
 // minimal shape before trusting a cache hit
 const isCachedUser = (value: unknown): value is User =>
@@ -81,19 +74,19 @@ export const clearRememberedUsers = () => {
 export const getUserByFid = async (fid: number): Promise<User> => {
 	const known = rememberedUser(fid);
 	if (known) {
-		return stripLegacyProNft(known);
+		return known;
 	}
 
 	const pending = inFlight.get(fid);
 	if (pending) {
-		return stripLegacyProNft(await pending);
+		return await pending;
 	}
 
 	const fetchUser = (async (): Promise<User> => {
 		try {
 			const cachedUser = await redis().get<unknown>(`user:${fid}`);
 			if (isCachedUser(cachedUser)) {
-				return stripLegacyProNft(cachedUser);
+				return cachedUser;
 			}
 		} catch (error) {
 			console.error(
@@ -159,7 +152,7 @@ export const getUserByFid = async (fid: number): Promise<User> => {
 	inFlight.set(fid, fetchUser);
 
 	try {
-		return stripLegacyProNft(await fetchUser);
+		return await fetchUser;
 	} finally {
 		inFlight.delete(fid);
 	}

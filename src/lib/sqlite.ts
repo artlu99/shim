@@ -22,9 +22,7 @@ import { pluralize } from "./util.ts";
 	SQLite (node:sqlite) store for casts. One DatabaseSync connection, one
 	store file.
 
-	- DDL below is applied automatically on first open. It also migrates:
-	  the legacy follows table is dropped on open (nothing has read or
-	  written it since the Neon removal).
+	- DDL below is applied automatically on first open.
 	- WAL + synchronous=NORMAL: consistent across app crashes, may lose the
 	  last few commits on OS/power crash — acceptable for a cache of hub data.
 	- PRAGMA case_sensitive_like=ON keeps prefix lookups case-sensitive
@@ -50,10 +48,6 @@ CREATE INDEX IF NOT EXISTS casts_timestamp_desc_idx
 CREATE INDEX IF NOT EXISTS casts_fid_timestamp_idx
 	ON casts (fid, timestamp DESC)
 	WHERE deleted_at IS NULL;
-
--- migration: the follows table is dead (no reader, no writer since the
--- Neon removal); drop it from stores created by older builds
-DROP TABLE IF EXISTS follows;
 `;
 
 export const DEFAULT_SQLITE_PATH = "data/shim.sqlite";

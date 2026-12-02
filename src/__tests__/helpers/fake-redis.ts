@@ -74,8 +74,6 @@ export const startFakeRedis = async (
 	options: { port?: number; mode?: FakeRedisMode } = {},
 ): Promise<FakeRedis> => {
 	const store = new Map<string, Entry>();
-	const hashes = new Map<string, Map<string, number>>();
-	const sets = new Map<string, Set<string>>();
 	const commands: string[][] = [];
 	const sockets = new Set<Socket>();
 	let mode: FakeRedisMode = options.mode ?? "ok";
@@ -157,7 +155,7 @@ export const startFakeRedis = async (
 			case "DEL": {
 				let n = 0;
 				for (const key of a) {
-					if (live(key) || hashes.delete(key) || sets.delete(key)) {
+					if (live(key)) {
 						store.delete(key);
 						n++;
 					}
@@ -171,53 +169,14 @@ export const startFakeRedis = async (
 					? integer(-1)
 					: integer(Math.ceil((entry.expiresAt - Date.now()) / 1000));
 			}
-			case "HINCRBY": {
-				const hash = hashes.get(a[0]) ?? new Map<string, number>();
-				const value = (hash.get(a[1]) ?? 0) + Number(a[2]);
-				hash.set(a[1], value);
-				hashes.set(a[0], hash);
-				return integer(value);
-			}
-			case "SADD": {
-				const set = sets.get(a[0]) ?? new Set<string>();
-				let n = 0;
-				for (const member of a.slice(1)) {
-					if (!set.has(member)) {
-						set.add(member);
-						n++;
-					}
-				}
-				sets.set(a[0], set);
-				return integer(n);
-			}
-			case "SMEMBERS":
-				return array([...(sets.get(a[0]) ?? [])].map(bulk));
-			case "SREM": {
-				const set = sets.get(a[0]);
-				let n = 0;
-				if (set) for (const member of a.slice(1)) if (set.delete(member)) n++;
-				return integer(n);
-			}
-			case "KEYS":
-			case "SCAN": {
-				// SCAN: cursor [MATCH pattern] [COUNT n] — one page answers everything
-				let pattern: string | null = a[0];
-				if (cmd.toUpperCase() === "SCAN") {
-					const match = a.indexOf("MATCH");
-					pattern = match === -1 ? null : (a[match + 1] as string);
-				}
-				const re = globToRegExp(pattern ?? "*");
-				const keys = [...store.keys(), ...hashes.keys(), ...sets.keys()]
-					.filter((key) => re.test(key))
-					.sort();
-				const list = array(keys.map(bulk));
-				return cmd.toUpperCase() === "SCAN" ? array([bulk("0"), list]) : list;
+			case "KEYS": {
+				const re = globToRegExp(a[0] ?? "*");
+				const keys = [...store.keys()].filter((key) => re.test(key)).sort();
+				return array(keys.map(bulk));
 			}
 			case "FLUSHALL":
 			case "FLUSHDB":
 				store.clear();
-				hashes.clear();
-				sets.clear();
 				return simple("OK");
 			case "QUIT":
 				return simple("OK");

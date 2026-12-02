@@ -60,7 +60,7 @@ describe("redis cache contract", () => {
 	});
 
 	test(
-		"the ten methods against a Redis that answers",
+		"the five methods against a Redis that answers",
 		async () => {
 			const fake = await startFakeRedis();
 			try {
@@ -88,24 +88,12 @@ describe("redis cache contract", () => {
 						await expect(
 							client.set("contract:nx", "v", { nx: true }),
 						).rejects.toThrow(/SET option "nx" is not supported/);
-						expect(await client.hincrby("contract:h", "f", 3)).toBe(3);
-						expect(await client.hincrby("contract:h", "f", 4)).toBe(7);
-						expect(await client.sadd("contract:s", "a", 1, "b")).toBe(3);
-						expect(await client.srem("contract:s", "a", 1)).toBe(2);
-						expect(await client.smembers("contract:s")).toEqual(["b"]);
-						expect(await client.scanKeys("0", 10, "contract:s")).toEqual([
-							"0",
-							["contract:s"],
-						]);
-						expect(await client.keys("contract:s*")).toEqual(["contract:s"]);
-						expect(await client.del("contract:s", "contract:h", "nope")).toBe(
-							2,
-						);
+						expect(await client.keys("contract:k*")).toEqual(["contract:k"]);
+						expect(await client.del("contract:k", "nope")).toBe(1);
 					} finally {
 						client.close();
 					}
-					// what went over the wire: SET options map to their Redis
-					// forms, SCAN to cursor/MATCH/COUNT
+					// what went over the wire: SET options map to their Redis forms
 					const wire = fake.commands.map(
 						(args) => `${args[0]?.toUpperCase()} ${args.slice(1).join(" ")}`,
 					);
@@ -115,8 +103,7 @@ describe("redis cache contract", () => {
 					expect(wire).toContain("SET contract:exat v EXAT 1893456000");
 					expect(wire).toContain("SET contract:pxat v PXAT 1893456000000");
 					expect(wire).toContain("SET contract:k v2 KEEPTTL");
-					expect(wire).toContain("SCAN 0 MATCH contract:s COUNT 10");
-					expect(wire).toContain("DEL contract:s contract:h nope");
+					expect(wire).toContain("DEL contract:k nope");
 				});
 			} finally {
 				await fake.stop();

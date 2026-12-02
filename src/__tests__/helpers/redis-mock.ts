@@ -90,18 +90,6 @@ export const memoryRedis: RedisBackend = {
 		return removed;
 	},
 
-	async hincrby(): Promise<number> {
-		throw new RedisError("hincrby is not implemented in the test mock");
-	},
-	async sadd(): Promise<number> {
-		throw new RedisError("sadd is not implemented in the test mock");
-	},
-	async smembers(): Promise<string[]> {
-		throw new RedisError("smembers is not implemented in the test mock");
-	},
-	async srem(): Promise<number> {
-		throw new RedisError("srem is not implemented in the test mock");
-	},
 	async keys(pattern = "*"): Promise<string[]> {
 		const now = Date.now();
 		const prefix = pattern.endsWith("*") ? pattern.slice(0, -1) : pattern;
@@ -117,13 +105,6 @@ export const memoryRedis: RedisBackend = {
 			}
 		}
 		return out;
-	},
-	async scanKeys(
-		_cursor: string,
-		_count: number,
-		pattern?: string,
-	): Promise<[string, string[]]> {
-		return ["0", await memoryRedis.keys(pattern)];
 	},
 };
 

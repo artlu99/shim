@@ -28,10 +28,6 @@ Run the tests through `npm test` (vitest): the committed `.env.test` pins `HYPER
 
 Open [http://localhost:3000](http://localhost:3000). The local store is `data/shim.sqlite`. A local `.env` needs `REDIS_URL` (e.g. `redis://127.0.0.1:6379` for bare-metal `npm run dev`); `npm run dev` and `npm start` load it with `--env-file-if-exists=.env`, which Node does not do by default. On a box, `install.sh` writes that; Compose overrides `REDIS_URL` to `redis://redis:6379` for the app container. Hypersnap is reached through `HYPERSNAP_NODES`, a comma-separated list of node base URLs that every call rotates through (see [Hypersnap nodes](#hypersnap-nodes)). Unset, two single-endpoint variables apply instead: `HYPERSNAP_API_ENDPOINT` defaults to Quilibrium's public node and backs `/h`'s hash-only network resolution on a local-index miss; `HAATZ_GATEWAY_ENDPOINT` defaults to the same node and backs the `/v1` gateway that corpus sync, cast resolution, and user hydration use.
 
-Upgrading from v1 (lmdis): drop `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and `LMDIS_REST_TOKEN` from `.env`, set `REDIS_URL` if you run outside Compose, then `docker compose up -d --build`. The old `lmdis` / `lmdisdata` resources can be removed after the new stack is healthy (`docker compose rm -sf lmdis`; `docker volume rm` the project’s `lmdisdata` if you no longer need it).
-
-The last Render/Neon tree was the `cloud-final` tag.
-
 ## The Snapchain vs Hypersnap fork
 
 Snapchain and Hypersnap are forked (2026-11-12): a message on one is not guaranteed to appear on the other. Cast resolution, corpus sync (`/refresh`, feeds) are Hypersnap `/v1` only — no Snapchain gRPC. User hydration and some name/graph paths still treat a user as valid on either world: Hypersnap is primary, and Snapchain HTTP (crackle) is consulted only on a clean Hypersnap miss or outage. A clean miss answers "not found"; a world that fails without answering is an outage (503), never a false miss.

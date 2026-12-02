@@ -368,34 +368,6 @@ describe("Hydration Functions", () => {
 			expect(userCacheStore.has("user:123")).toBe(false);
 		});
 
-		it("should strip legacy proNft from cache hits", async () => {
-			userCacheStore.set(
-				`user:${mockFid}`,
-				JSON.stringify({
-					fid: mockFid,
-					username: "testuser",
-					fname: "testuser",
-					attestations: [],
-					displayName: "Test User",
-					pfpUrl: null,
-					bio: null,
-					primaryAddress: null,
-					proNft: {
-						order: 1,
-						subscribed_at: new Date(Date.now() - 86_400_000).toISOString(),
-						expires_at: new Date(Date.now() + 86_400_000).toISOString(),
-						status: "subscribed",
-					},
-				}),
-			);
-
-			const result = await getUserByFid(mockFid);
-
-			expect(hubUserSpy).not.toHaveBeenCalled();
-			expect(primaryAddressSpy).not.toHaveBeenCalled();
-			expect(result).not.toHaveProperty("proNft");
-		});
-
 		it("resolves primary address for native fids via hub verifications", async () => {
 			const nativeFid = 2 ** 32;
 			hubUserSpy.mockResolvedValue({

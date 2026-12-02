@@ -115,7 +115,6 @@ EOF
 else
 	echo "$shim_dir/.env already exists, leaving it"
 	echo "edit SHIM_PORT or COMPOSE_PROJECT_NAME in that file if this stack must not share another user's containers"
-	echo "after upgrading off lmdis: set REDIS_URL and drop UPSTASH_*/LMDIS_* — compose injects redis://redis:6379 for the app"
 fi
 
 listen_port=7300

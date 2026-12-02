@@ -21,15 +21,11 @@ export const MAX_FOLLOWERS = 100;
 export const MAX_REFRESH_FIDS = 100;
 // Fids walked concurrently by processFids. Each fid's walk parses up to
 // MAX_SYNC_MESSAGES messages in 500-message pages on the single JS
-// thread, so this constant is the wave's amplitude. History: 20-wide
-// saturated the parse thread and — back when lmdis sat at its 512m cap —
-// starved the cache into its deadline, and the fail-open traffic re-
-// saturated the core. That amplification loop is gone (lmdis has headroom,
-// cache legs hold, error rate zero), so width only costs walk-time latency
-// now, never failures. 12: 3x faster than the incident-era 4, with probe
-// headroom kept short of 20 (the only width ever observed pushing /health
-// probes past their timeout). Overridable per box — the fleet's boxes
-// differ — via REFRESH_PARALLEL_BATCHES in .env.
+// thread, so this constant is the wave's amplitude. Width only costs
+// walk-time latency, never failures. 12: 3x faster than the incident-era 4,
+// with probe headroom kept short of 20 (the only width ever observed
+// pushing /health probes past their timeout). Overridable per box — the
+// fleet's boxes differ — via REFRESH_PARALLEL_BATCHES in .env.
 const parsedBatchWidth = Number(process.env.REFRESH_PARALLEL_BATCHES);
 export const REFRESH_PARALLEL_BATCHES =
 	Number.isInteger(parsedBatchWidth) && parsedBatchWidth >= 1
@@ -40,16 +36,13 @@ export const REFRESH_PARALLEL_BATCHES =
 // the caller's cap or the gateway runs dry. /refresh passes this so a cold
 // fid is not sealed after a single page. Every caller is clamped to it.
 // History: 10000 from birth, cut to 2000 by the harden sweep (8e1030d) that
-// bounded fan-outs. The loop that motivated the cut — parse-thread
-// saturation starving the in-process lmdis cache into its deadline, whose
-// fail-open traffic re-saturated the core — died with lmdis: the Redis
-// cache is out-of-process and maxmemory-bounded, so a wide walk now costs
-// walk-time latency, never failures. Back to 10000 because the walk is
-// newest-first and the upsert seals the watermark at the newest cast: a
-// warm fid whose delta exceeds the cap permanently loses its oldest casts,
-// and a cold one never stores more than the cap — at 2000 the corpus's
-// largest accounts sat just above 2000 rows. Measured 2026-11-24 at the
-// 2000 cap: a 55-fid cold wave walked 46k casts in 37s, RSS peaked +80MB
+// bounded fan-outs, then back to 10000. A wide walk costs walk-time latency,
+// never failures (the Redis cache is out-of-process and maxmemory-bounded),
+// and the walk is newest-first with the upsert sealing the watermark at the
+// newest cast: a warm fid whose delta exceeds the cap permanently loses its
+// oldest casts, and a cold one never stores more than the cap — at 2000 the
+// corpus's largest accounts sat just above 2000 rows. Measured 2026-11-24 at
+// the 2000 cap: a 55-fid cold wave walked 46k casts in 37s, RSS peaked +80MB
 // over rest and settled back, /health stayed 200 with p100 522ms against a
 // 5s probe budget. Overridable per box — the fleet's boxes differ — via
 // MAX_SYNC_MESSAGES in .env.

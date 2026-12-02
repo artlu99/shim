@@ -27,7 +27,7 @@ services:
       redis:
         condition: service_healthy
     volumes:
-      # SQLite store (casts/follows) — survives container rebuilds and reboots
+      # SQLite store (casts) — survives container rebuilds and reboots
       - shimdata:/app/data
     healthcheck:
       # BusyBox wget: -q keeps progress out of the health log, -T bounds the
@@ -54,7 +54,7 @@ services:
     restart: unless-stopped
     # maxmemory is the real bound; mem_limit is cgroup headroom above it
     # (RSS + fragmentation). allkeys-lru drops cold keys under pressure
-    # instead of thrashing — the failure mode lmdis/LMDB hit at 512m–1g.
+    # instead of thrashing.
     # No RDB/AOF: this is a TTL cache, not durable state.
     command:
       - redis-server

@@ -53,22 +53,12 @@ export type RedisBackend = {
 	get<T>(key: string): Promise<T | null>;
 	set<T>(key: string, value: T, opts?: SetCommandOptions): Promise<"OK" | null>;
 	del(...keys: string[]): Promise<number>;
-	hincrby(key: string, field: string, increment: number): Promise<number>;
-	sadd(key: string, ...members: (string | number)[]): Promise<number>;
-	smembers(key: string): Promise<string[]>;
-	srem(key: string, ...members: (string | number)[]): Promise<number>;
 	keys(pattern?: string): Promise<string[]>;
-	scanKeys(
-		cursor: string,
-		count: number,
-		pattern?: string,
-	): Promise<[string, string[]]>;
 	close?: () => void;
 };
 
 // Callers often pre-stringify; Redis stores strings as-is. Objects /
-// numbers / bools are JSON-encoded so GET can round-trip the same shapes
-// the old lmdis HTTP client returned.
+// numbers / bools are JSON-encoded so GET can round-trip the same shapes.
 const serialize = (value: unknown): string => {
 	if (typeof value === "string") {
 		return value;
@@ -232,70 +222,10 @@ export class NodeRedisBackend implements RedisBackend {
 		}
 	}
 
-	async hincrby(
-		key: string,
-		field: string,
-		increment: number,
-	): Promise<number> {
-		try {
-			await this.firstReady;
-			return await this.commands.hIncrBy(key, field, increment);
-		} catch (error) {
-			return wrapRedisError(error);
-		}
-	}
-
-	async sadd(key: string, ...members: (string | number)[]): Promise<number> {
-		try {
-			await this.firstReady;
-			return await this.commands.sAdd(key, members.map(String));
-		} catch (error) {
-			return wrapRedisError(error);
-		}
-	}
-
-	async smembers(key: string): Promise<string[]> {
-		try {
-			await this.firstReady;
-			return await this.commands.sMembers(key);
-		} catch (error) {
-			return wrapRedisError(error);
-		}
-	}
-
-	async srem(key: string, ...members: (string | number)[]): Promise<number> {
-		try {
-			await this.firstReady;
-			return await this.commands.sRem(key, members.map(String));
-		} catch (error) {
-			return wrapRedisError(error);
-		}
-	}
-
 	async keys(pattern = "*"): Promise<string[]> {
 		try {
 			await this.firstReady;
 			return await this.commands.keys(pattern);
-		} catch (error) {
-			return wrapRedisError(error);
-		}
-	}
-
-	async scanKeys(
-		cursor: string,
-		count: number,
-		pattern?: string,
-	): Promise<[string, string[]]> {
-		try {
-			await this.firstReady;
-			const result = await this.commands.scan(cursor, {
-				...(pattern === undefined ? {} : { MATCH: pattern }),
-				COUNT: count,
-			});
-			if (typeof result?.cursor !== "string" || !Array.isArray(result.keys)) {
-				throw new RedisError("SCAN returned an unexpected shape");
-			}
-			return [result.cursor, result.keys.map(String)];
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -460,18 +390,7 @@ const withHotCache = (client: RedisBackend) => {
 			hot.clear();
 			wrote.clear();
 		},
-		// Hash/set/counter/enumeration ops have no get() read path to serve
-		// from the LRU — pass through untouched.
-		hincrby: (key: string, field: string, increment: number) =>
-			client.hincrby(key, field, increment),
-		sadd: (key: string, ...members: (string | number)[]) =>
-			client.sadd(key, ...members),
-		smembers: (key: string) => client.smembers(key),
-		srem: (key: string, ...members: (string | number)[]) =>
-			client.srem(key, ...members),
 		keys: (pattern?: string) => client.keys(pattern),
-		scanKeys: (cursor: string, count: number, pattern?: string) =>
-			client.scanKeys(cursor, count, pattern),
 		// The socket keeps the event loop alive: one-shot scripts (flush-users)
 		// call this once they are done, or the process never exits.
 		close: () => client.close?.(),
