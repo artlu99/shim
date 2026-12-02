@@ -4,7 +4,10 @@ import {
 	hypersnapClientPool,
 	hypersnapGatewayPool,
 } from "../../lib/hypersnap-nodes.ts";
-import { createHypersnapNext, hypersnapNext } from "../../routes/hypersnapNext.ts";
+import {
+	createHypersnapNext,
+	hypersnapNext,
+} from "../../routes/hypersnapNext.ts";
 
 type App = ReturnType<typeof createHypersnapNext>;
 
@@ -24,9 +27,7 @@ const getWithN = async (app: App, n: string | undefined) => {
 	return {
 		res,
 		body: (await res.json()) as
-			| { node: string }
-			| { nodes: string[] }
-			| { error: string },
+			{ node: string } | { nodes: string[] } | { error: string },
 	};
 };
 
@@ -116,13 +117,7 @@ describe("GET /hypersnap/next?n=K", () => {
 		const { res, body } = await getWithN(app, "5");
 		expect(res.status).toBe(200);
 		expect(body).toEqual({
-			nodes: [
-				"https://a",
-				"https://b",
-				"https://c",
-				"https://a",
-				"https://b",
-			],
+			nodes: ["https://a", "https://b", "https://c", "https://a", "https://b"],
 		});
 		// exactly 5 advances: two full laps plus two, so the next
 		// singular draw lands on c
@@ -201,11 +196,7 @@ describe("GET /hypersnap/next?n=K", () => {
 		// past-cap junk uses 11 (cap 10): a pool-sized ask like 4 is a
 		// legal draw now — dups on wrap fill any ask
 		for (const junk of ["abc", "1.5", "0", "-1", "", "11"]) {
-			const app = createHypersnapNext([
-				"https://a",
-				"https://b",
-				"https://c",
-			]);
+			const app = createHypersnapNext(["https://a", "https://b", "https://c"]);
 			const { res, body } = await getWithN(app, junk);
 			expect(res.status).toBe(400);
 			expect(res.headers.get("cache-control")).toBe("no-store");

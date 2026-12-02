@@ -223,11 +223,7 @@ describe("createHypersnapNodePool: rotation", () => {
 		for (let i = 0; i < 21; i++) {
 			await pool.fetch("/v1/x", { timeoutMs: 1000 });
 		}
-		expect(hosts(attempts)).toEqual([
-			...TEN_HOSTS,
-			...TEN_HOSTS,
-			TEN_HOSTS[0],
-		]);
+		expect(hosts(attempts)).toEqual([...TEN_HOSTS, ...TEN_HOSTS, TEN_HOSTS[0]]);
 	});
 
 	test("two pools keep separate rotations", async () => {
@@ -354,9 +350,7 @@ describe("createHypersnapNodePool: failover", () => {
 		for (const status of [429, 408]) {
 			const pool = createHypersnapNodePool(TEN);
 			const attempts = stubFetch((attempt) =>
-				isNode(attempt, TEN[0]!)
-					? new Response("slow down", { status })
-					: ok(),
+				isNode(attempt, TEN[0]!) ? new Response("slow down", { status }) : ok(),
 			);
 			await quietly(async () => {
 				const res = await pool.fetch("/v1/x", { timeoutMs: 1000 });
