@@ -1,6 +1,6 @@
 # shim
 
-The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) or Node 26 and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is the Node 26 image in Docker Compose on a Debian VPS.
+The Shim API is a thin Farcaster read layer. It runs on Node 26 and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is the Node 26 Alpine image in Docker Compose on a Debian VPS.
 
 On a Debian VPS, ensure git and rootless Docker Engine + Compose plugin are set up. Then as the deploy user (not root):
 
@@ -17,16 +17,16 @@ Then:
 ## Development
 
 ```bash
-bun install
-bun dev            # or: bun run start:node (Node 26, same tree)
-bun run test       # the suite on Bun; bun run test:node runs it on Node
+npm install
+npm run dev        # Node --watch, localhost:3000
+npm test           # vitest
 ```
 
-Run the tests through `bun run test` (vitest; `bun run test:node` is the same suite on Node): the committed `.env.test` pins `HYPERSNAP_NODES` to empty so the suite exercises the single-endpoint default the stubs were written against, even on a box whose `.env` names the real fleet — Bun auto-loads `.env` ahead of the shell, so an env-var pin alone cannot do it, and the pool module freezes whatever it sees at import.
+npm is the only package manager and `package-lock.json` the only lockfile; the image installs from it with `npm ci`. Commit the lock whenever dependencies change — otherwise the Docker build stops with `npm ci can only install packages when your package.json and package-lock.json are in sync`.
 
-Bun is the development package manager, but the image builds on Node's `npm ci`, so two lockfiles are committed. `package-lock.json` is generated from the tree `bun.lock` installs and pins the same versions; do not hand-edit it. After changing dependencies, run `bun run lock:image` and commit both locks — otherwise the Docker build stops with `npm ci can only install packages when your package.json and package-lock.json are in sync`.
+Run the tests through `npm test` (vitest): the committed `.env.test` pins `HYPERSNAP_NODES` to empty so the suite exercises the single-endpoint default the stubs were written against, even on a box whose `.env` names the real fleet. Vitest does not put `.env` files on `process.env` itself, so `vitest.config.ts` reads `.env.test` into `test.env`; the pool module freezes whatever it sees at import.
 
-Open [http://localhost:3000](http://localhost:3000). The local store is `data/shim.sqlite`. A local `.env` needs `REDIS_URL` (e.g. `redis://127.0.0.1:6379` for bare-metal `bun dev`). On a box, `install.sh` writes that; Compose overrides `REDIS_URL` to `redis://redis:6379` for the app container. Hypersnap is reached through `HYPERSNAP_NODES`, a comma-separated list of node base URLs that every call rotates through (see [Hypersnap nodes](#hypersnap-nodes)). Unset, two single-endpoint variables apply instead: `HYPERSNAP_API_ENDPOINT` defaults to Quilibrium's public node and backs `/h`'s hash-only network resolution on a local-index miss; `HAATZ_GATEWAY_ENDPOINT` defaults to the same node and backs the `/v1` gateway that corpus sync, cast resolution, and user hydration use.
+Open [http://localhost:3000](http://localhost:3000). The local store is `data/shim.sqlite`. A local `.env` needs `REDIS_URL` (e.g. `redis://127.0.0.1:6379` for bare-metal `npm run dev`); `npm run dev` and `npm start` load it with `--env-file-if-exists=.env`, which Node does not do by default. On a box, `install.sh` writes that; Compose overrides `REDIS_URL` to `redis://redis:6379` for the app container. Hypersnap is reached through `HYPERSNAP_NODES`, a comma-separated list of node base URLs that every call rotates through (see [Hypersnap nodes](#hypersnap-nodes)). Unset, two single-endpoint variables apply instead: `HYPERSNAP_API_ENDPOINT` defaults to Quilibrium's public node and backs `/h`'s hash-only network resolution on a local-index miss; `HAATZ_GATEWAY_ENDPOINT` defaults to the same node and backs the `/v1` gateway that corpus sync, cast resolution, and user hydration use.
 
 Upgrading from v1 (lmdis): drop `UPSTASH_REDIS_REST_URL`, `UPSTASH_REDIS_REST_TOKEN`, and `LMDIS_REST_TOKEN` from `.env`, set `REDIS_URL` if you run outside Compose, then `docker compose up -d --build`. The old `lmdis` / `lmdisdata` resources can be removed after the new stack is healthy (`docker compose rm -sf lmdis`; `docker volume rm` the project’s `lmdisdata` if you no longer need it).
 
@@ -78,7 +78,7 @@ Every attempt has its own timeout (10s), so a node that accepts the connection a
 
 `install.sh` runs as the deploy user. It does not use sudo or install packages. Git, Docker Engine, and the Compose plugin must already be installed. The script checks those, then runs `docker info` and looks for rootless mode. Joining the `docker` group is root-equivalent. Rootless setup is documented at <https://docs.docker.com/engine/security/rootless/>. A rootful daemon does not fail the script. It prints a warning, points at rootless setup instructions, and continues. It clones this repo to `$HOME/shim`. The app binds `127.0.0.1:7300`. When `$HOME/shim/.env` is missing it writes one with `REDIS_URL`, `SHIM_PORT`, and `COMPOSE_PROJECT_NAME`, mode `600`. A re-run leaves an existing `.env` in place. It does not start Compose or install cloudflared.
 
-The image is `node:26-slim`; the build stage installs dependencies with `npm ci --omit=dev` from `package-lock.json`, and the runtime starts with `node src/shim-service.ts`. The runtime user is `node` (uid/gid 1000). A fresh `shimdata` volume inherits `/app/data`'s ownership from the image, so it matches. A volume created by the previous Bun image was owned by uid/gid 1000 as well (that image's `bun` user), so it also matches — but confirm before the first Node boot on a box: `stat -c '%u:%g' "$(docker volume inspect --format '{{.Mountpoint}}' <project>_shimdata)"` must print `1000:1000` (run it with access to the rootless daemon's paths).
+The image is `node:26-alpine`; the build stage installs dependencies with `npm ci --omit=dev` from `package-lock.json`, and the runtime starts with `node src/shim-service.ts`. The runtime user is `node` (uid/gid 1000). A fresh `shimdata` volume inherits `/app/data`'s ownership from the image, so it matches. A volume created by the previous image was owned by uid/gid 1000 as well, so it also matches — but confirm before the first boot on a box: `stat -c '%u:%g' "$(docker volume inspect --format '{{.Mountpoint}}' <project>_shimdata)"` must print `1000:1000` (run it with access to the rootless daemon's paths).
 
 From a checkout: `bash install.sh`. If 7300 is already taken, set `SHIM_PORT` before the first run (`SHIM_PORT=7301 bash install.sh`, or on the `bash` side of the curl pipe). Compose reads that value from `.env`. If `.env` already exists, edit `SHIM_PORT` there instead. The container still listens on 3000.
 

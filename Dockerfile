@@ -1,25 +1,16 @@
-# Build with npm (the image's lockfile), run on Node 26. Bun remains the
-# development package manager: package-lock.json is generated from the tree
-# bun.lock installs (bun run lock:image), so the image pins the same versions
-# and needs no Bun anywhere.
-FROM node:26-slim AS deps
+# Run on Node 26 Alpine. npm installs from the one committed lockfile.
+FROM node:26-alpine AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
 
-FROM node:26-slim
+FROM node:26-alpine
 WORKDIR /app
 
-# The compose healthcheck probes with wget, not node: a probe that
-# cold-starts a JS runtime every 30s burns CPU/RAM on a box that fights
-# bursts, and a bare exit 1 hides the failure reason that wget prints.
-# node:26-slim ships neither curl nor wget, so install wget here, as root,
-# before the USER switch below. ca-certificates rides along: Node's outbound
-# HTTPS trusts the system bundle, and a slim base is not guaranteed to carry
-# one (the Hypersnap, Warpcast and Base RPC calls all depend on it).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends ca-certificates wget \
-    && rm -rf /var/lib/apt/lists/*
+# Alpine ships BusyBox wget for the Compose healthcheck, so no downloader is
+# installed here. ca-certificates is explicit for anything that uses the
+# system trust store (Node bundles its own roots by default).
+RUN apk add --no-cache ca-certificates
 
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.json ./
@@ -29,8 +20,8 @@ COPY src ./src
 # shimdata). The dir must EXIST and be owned by the image user: docker seeds
 # a fresh named volume by copying this path's ownership — a mount point
 # created at attach time would be root-owned and the app would die with
-# EACCES on first write. `node` is uid/gid 1000, the same ids the Bun image's
-# `bun` user had, so an existing shimdata volume keeps working.
+# EACCES on first write. `node` is uid/gid 1000 on Alpine, the same ids the
+# previous Debian image used, so an existing shimdata volume keeps working.
 RUN mkdir -p /app/data && chown node:node /app/data
 
 ENV NODE_ENV=production
