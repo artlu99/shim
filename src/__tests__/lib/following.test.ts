@@ -1,24 +1,14 @@
-import {
-	afterAll,
-	afterEach,
-	describe,
-	expect,
-	mock,
-	spyOn,
-	test,
-} from "bun:test";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
-import * as realRedis from "../../lib/redis";
 
 // Same in-memory redis snapshot as user-lookup.test.ts — the paginated
 // cache legs must not touch a real Redis, and must not leak into other files.
-const originalRedis = {
-	default: realRedis.default,
-	Ttl: realRedis.Ttl,
-};
+// vi.mock is hoisted above every import, so hub-api binds to the fake from
+// the moment it loads (bun's mock.module applied only from its call onward);
+// the mock lives in this file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-mock.module("../../lib/redis", () => ({
+vi.mock("../../lib/redis", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -29,19 +19,16 @@ mock.module("../../lib/redis", () => ({
 			return "OK";
 		},
 	}),
-	Ttl: originalRedis.Ttl,
+	// reuse the real enum so values can't drift from it
+	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
 }));
-
-afterAll(() => {
-	mock.module("../../lib/redis", () => originalRedis);
-});
 
 const { getFollowingByFid } = await import("../../lib/hub-api");
 
 const originalFetch = globalThis.fetch;
 
-let leaseSpy: ReturnType<typeof spyOn>;
-let poolFetchSpy: ReturnType<typeof spyOn>;
+let leaseSpy: ReturnType<typeof vi.spyOn>;
+let poolFetchSpy: ReturnType<typeof vi.spyOn>;
 
 afterEach(() => {
 	cacheStore.clear();
@@ -143,12 +130,15 @@ describe("getFollowingByFid", () => {
 		const picks = ["https://n1.example", "https://n2.example"];
 		let picked = 0;
 		let calls = 0;
-		leaseSpy = spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
-			node: picks[picked++] ?? picks[0]!,
-		}));
+		leaseSpy = vi
+			.spyOn(hypersnapGatewayPool, "lease")
+			.mockImplementation(() => ({
+				node: picks[picked++] ?? picks[0]!,
+			}));
 		const asked: string[] = [];
-		poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch").mockImplementation(
-			async (uri: string, _init, lease) => {
+		poolFetchSpy = vi
+			.spyOn(hypersnapGatewayPool, "fetch")
+			.mockImplementation(async (uri: string, _init, lease) => {
 				asked.push(`${lease?.node ?? "(unleased)"}${uri}`);
 				calls += 1;
 				return Response.json(
@@ -156,8 +146,7 @@ describe("getFollowingByFid", () => {
 						? { ...linkPage([calls]), nextPageToken: "tok" }
 						: linkPage([calls]),
 				);
-			},
-		);
+			});
 
 		// two fids, two pages each: distinct uris, so neither is a cache hit
 		expect(await getFollowingByFid(2, 2)).toEqual([1, 2]);
@@ -180,11 +169,14 @@ describe("getFollowingByFid", () => {
 	test("an empty page from a rescued lease is an outage, never an empty follow list", async () => {
 		const picks = ["https://n1.example", "https://n2.example"];
 		let picked = 0;
-		leaseSpy = spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
-			node: picks[picked++] ?? picks[0]!,
-		}));
-		poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch").mockImplementation(
-			async (uri: string, _init, lease) => {
+		leaseSpy = vi
+			.spyOn(hypersnapGatewayPool, "lease")
+			.mockImplementation(() => ({
+				node: picks[picked++] ?? picks[0]!,
+			}));
+		poolFetchSpy = vi
+			.spyOn(hypersnapGatewayPool, "fetch")
+			.mockImplementation(async (uri: string, _init, lease) => {
 				// the pool's hop, emulated: every page of this walk is
 				// answered by a node that did not mint its token. Every
 				// attempt is marked, not just the first — the pinned
@@ -194,8 +186,7 @@ describe("getFollowingByFid", () => {
 					lease.rescued = true;
 				}
 				return Response.json(linkPage([]));
-			},
-		);
+			});
 
 		// a native fid: the outage cannot dress up as a crackle fallback,
 		// so the rescued-walk error surfaces verbatim

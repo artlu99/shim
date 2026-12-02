@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
 import * as hubApi from "../../lib/hub-api";
 import * as sqlite from "../../lib/sqlite";
@@ -55,11 +55,11 @@ const originalFetch = globalThis.fetch;
 const { gatewayCastToCast, getHaatzCastsByFid, getHaatzChannelFeed } =
 	await import("../../lib/haatz-gateway");
 
-let upsertSpy: ReturnType<typeof spyOn>;
-let hydrateSpy: ReturnType<typeof spyOn>;
-let addressSpy: ReturnType<typeof spyOn>;
-let leaseSpy: ReturnType<typeof spyOn>;
-let poolFetchSpy: ReturnType<typeof spyOn>;
+let upsertSpy: ReturnType<typeof vi.spyOn>;
+let hydrateSpy: ReturnType<typeof vi.spyOn>;
+let addressSpy: ReturnType<typeof vi.spyOn>;
+let leaseSpy: ReturnType<typeof vi.spyOn>;
+let poolFetchSpy: ReturnType<typeof vi.spyOn>;
 
 afterEach(() => {
 	// only the spies this file's tests actually stubbed exist — a restoring
@@ -76,10 +76,14 @@ afterEach(() => {
 // fork-aware wrapper and the hub primary-address leg. Stub both so the
 // mapping tests never leave the process.
 const stubHydration = () => {
-	hydrateSpy = spyOn(hubApi, "getUserInEitherWorld").mockImplementation(
-		async (fid: number) => ({ fid, username: `user${fid}` }) as any,
-	);
-	addressSpy = spyOn(hubApi, "getUserPrimaryAddress").mockResolvedValue(null);
+	hydrateSpy = vi
+		.spyOn(hubApi, "getUserInEitherWorld")
+		.mockImplementation(
+			async (fid: number) => ({ fid, username: `user${fid}` }) as any,
+		);
+	addressSpy = vi
+		.spyOn(hubApi, "getUserPrimaryAddress")
+		.mockResolvedValue(null);
 };
 
 describe("gatewayCastToCast", () => {
@@ -187,7 +191,9 @@ describe("gatewayCastToCast", () => {
 describe("getHaatzCastsByFid", () => {
 	test("walks pages, filters removes, and stops at an empty token", async () => {
 		stubHydration();
-		upsertSpy = spyOn(sqlite, "upsertCasts").mockImplementation(async () => 2);
+		upsertSpy = vi
+			.spyOn(sqlite, "upsertCasts")
+			.mockImplementation(async () => 2);
 		let call = 0;
 		const urls: string[] = [];
 		stubFetch(async (url) => {
@@ -217,7 +223,9 @@ describe("getHaatzCastsByFid", () => {
 
 	test("encodes the watermark as hub-time startTimestamp", async () => {
 		stubHydration();
-		upsertSpy = spyOn(sqlite, "upsertCasts").mockImplementation(async () => 0);
+		upsertSpy = vi
+			.spyOn(sqlite, "upsertCasts")
+			.mockImplementation(async () => 0);
 		const urls: string[] = [];
 		stubFetch(async (url) => {
 			urls.push(url);
@@ -231,7 +239,9 @@ describe("getHaatzCastsByFid", () => {
 
 	test("an empty answer is a clean miss, upserting nothing", async () => {
 		stubHydration();
-		upsertSpy = spyOn(sqlite, "upsertCasts").mockImplementation(async () => 0);
+		upsertSpy = vi
+			.spyOn(sqlite, "upsertCasts")
+			.mockImplementation(async () => 0);
 		stubFetch(async () => Response.json({ messages: [], nextPageToken: "" }));
 
 		const { casts, numNew } = await getHaatzCastsByFid(3854);
@@ -243,7 +253,7 @@ describe("getHaatzCastsByFid", () => {
 
 	test("throws on a non-ok answer — an outage, never an empty world", async () => {
 		stubFetch(async () => new Response("internal error", { status: 500 }));
-		expect(getHaatzCastsByFid(3854)).rejects.toThrow(
+		await expect(getHaatzCastsByFid(3854)).rejects.toThrow(
 			/haatz gateway answered 500/,
 		);
 	});
@@ -252,7 +262,7 @@ describe("getHaatzCastsByFid", () => {
 		stubFetch(async () => {
 			throw new Error("connect ECONNREFUSED");
 		});
-		expect(getHaatzCastsByFid(3854)).rejects.toThrow(/ECONNREFUSED/);
+		await expect(getHaatzCastsByFid(3854)).rejects.toThrow(/ECONNREFUSED/);
 	});
 });
 
@@ -265,17 +275,17 @@ const stubRotation = (answer: (call: number) => unknown) => {
 	const picks = ["https://n1.example", "https://n2.example"];
 	let picked = 0;
 	let calls = 0;
-	leaseSpy = spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
+	leaseSpy = vi.spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
 		node: picks[picked++] ?? picks[0]!,
 	}));
 	const asked: string[] = [];
-	poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch").mockImplementation(
-		async (uri: string, _init, lease) => {
+	poolFetchSpy = vi
+		.spyOn(hypersnapGatewayPool, "fetch")
+		.mockImplementation(async (uri: string, _init, lease) => {
 			asked.push(`${lease?.node ?? "(unleased)"}${uri}`);
 			calls += 1;
 			return Response.json(answer(calls));
-		},
-	);
+		});
 	return asked;
 };
 
@@ -312,12 +322,15 @@ describe("getHaatzCastsByFid: node rotation", () => {
 		stubHydration();
 		const picks = ["https://n1.example", "https://n2.example"];
 		let picked = 0;
-		leaseSpy = spyOn(hypersnapGatewayPool, "lease").mockImplementation(() => ({
-			node: picks[picked++] ?? picks[0]!,
-		}));
+		leaseSpy = vi
+			.spyOn(hypersnapGatewayPool, "lease")
+			.mockImplementation(() => ({
+				node: picks[picked++] ?? picks[0]!,
+			}));
 		const asked: string[] = [];
-		poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch").mockImplementation(
-			async (uri: string, _init, lease) => {
+		poolFetchSpy = vi
+			.spyOn(hypersnapGatewayPool, "fetch")
+			.mockImplementation(async (uri: string, _init, lease) => {
 				asked.push(`${lease?.node ?? "(unleased)"}${uri}`);
 				// the pool's hop, emulated: the call fails over from n1 to n2
 				// and the rescue is marked on the lease
@@ -326,8 +339,7 @@ describe("getHaatzCastsByFid: node rotation", () => {
 					lease.rescued = true;
 				}
 				return Response.json({ messages: [], nextPageToken: "" });
-			},
-		);
+			});
 
 		await expect(getHaatzCastsByFid(3854, 100)).rejects.toThrow(/rescued walk/);
 		expect(asked).toHaveLength(1);
@@ -337,7 +349,9 @@ describe("getHaatzCastsByFid: node rotation", () => {
 describe("getHaatzChannelFeed", () => {
 	test("answers one page and always upserts", async () => {
 		stubHydration();
-		upsertSpy = spyOn(sqlite, "upsertCasts").mockImplementation(async () => 1);
+		upsertSpy = vi
+			.spyOn(sqlite, "upsertCasts")
+			.mockImplementation(async () => 1);
 		const urls: string[] = [];
 		stubFetch(async (url) => {
 			urls.push(url);
@@ -359,7 +373,9 @@ describe("getHaatzChannelFeed", () => {
 	test("a one-off page is not leased — it takes the next node in rotation", async () => {
 		stubHydration();
 		// a feed always upserts — keep the fixture out of the real store
-		upsertSpy = spyOn(sqlite, "upsertCasts").mockImplementation(async () => 0);
+		upsertSpy = vi
+			.spyOn(sqlite, "upsertCasts")
+			.mockImplementation(async () => 0);
 		const asked = stubRotation(() => ({
 			messages: [ADD_MESSAGE],
 			nextPageToken: "",

@@ -4,9 +4,9 @@ import {
 	describe,
 	expect,
 	it,
-	spyOn,
+	vi,
 	type Mock,
-} from "bun:test";
+} from "vitest";
 import { MAX_SYNC_MESSAGES } from "../../constants";
 
 // The sync leg is spied so no test ever reaches the live haatz gateway or
@@ -21,13 +21,13 @@ describe("processFids", () => {
 	beforeAll(async () => {
 		({ processFids } = await import("../../routes/refresh"));
 
-		// spyOn (not mock.module — that patches the global registry and leaks
-		// into other test files' tests, since bun evaluates all files before
-		// running any)
+		// spies, not vi.mock: the modules are imported right here, and a
+		// vi.mock is hoisted above imports — it cannot be registered after
+		// the fact
 		const castSync = await import("../../lib/cast-sync");
 		const sqlite = await import("../../lib/sqlite");
-		syncCastsByFidSpy = spyOn(castSync, "syncCastsByFid");
-		getLatestCastTimestampsSpy = spyOn(sqlite, "getLatestCastTimestamps");
+		syncCastsByFidSpy = vi.spyOn(castSync, "syncCastsByFid");
+		getLatestCastTimestampsSpy = vi.spyOn(sqlite, "getLatestCastTimestamps");
 	});
 
 	afterAll(() => {

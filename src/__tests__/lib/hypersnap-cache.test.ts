@@ -1,11 +1,5 @@
-import {
-	afterAll,
-	afterEach,
-	beforeAll,
-	describe,
-	expect,
-	test,
-} from "bun:test";
+import { setTimeout as sleep } from "node:timers/promises";
+import { afterAll, afterEach, beforeAll, describe, expect, test } from "vitest";
 import {
 	installRedisMock,
 	redisMock,
@@ -105,7 +99,9 @@ describe("getHypersnapCastByHash: cache", () => {
 		const fetchCalls = stubFetch(async () => {
 			throw new Error("connect ECONNREFUSED");
 		});
-		expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow();
+		await expect(
+			getHypersnapCastByHash(HASH as `0x${string}`),
+		).rejects.toThrow();
 		expect(fetchCalls()).toBe(1);
 		expect(redisMock.store.has(`hyp:cast:${HASH}`)).toBe(false);
 
@@ -117,7 +113,7 @@ describe("getHypersnapCastByHash: cache", () => {
 
 	test("a malformed answer is never cached", async () => {
 		stubFetch(async () => Response.json({ cast: {} }, { status: 200 }));
-		expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow(
+		await expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow(
 			/malformed/,
 		);
 		expect(redisMock.store.has(`hyp:cast:${HASH}`)).toBe(false);
@@ -185,7 +181,7 @@ describe("getHaatzProfileByFid: cache", () => {
 		const outageFetch = stubFetch(async () =>
 			Response.json({ error: "boom" }, { status: 500 }),
 		);
-		expect(getHaatzProfileByFid(3854)).rejects.toThrow();
+		await expect(getHaatzProfileByFid(3854)).rejects.toThrow();
 		expect(outageFetch()).toBe(1);
 		expect(redisMock.store.has("hyp:profile:3854")).toBe(false);
 
@@ -242,7 +238,7 @@ describe("the redis wrapper's hot cache", () => {
 
 		// past the upstream expiry neither layer serves it, and the dead
 		// record does not come back
-		await Bun.sleep(1100);
+		await sleep(1100);
 		expect(await client.get("bf:known")).toBeNull();
 	});
 
@@ -250,7 +246,7 @@ describe("the redis wrapper's hot cache", () => {
 		const client = redis();
 		// a write with ex below HOT_TTL_MS: the LRU stamp must cap at it
 		await client.set("bf:short", JSON.stringify({ v: 1 }), { ex: 1 });
-		await Bun.sleep(1100);
+		await sleep(1100);
 		expect(await client.get("bf:short")).toBeNull();
 	});
 

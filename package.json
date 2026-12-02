@@ -4,8 +4,8 @@
 	"scripts": {
 		"dev": "bun run --watch src/shim-service.tsx",
 		"start": "NODE_ENV=production bun --smol src/shim-service.tsx",
-		"test": "HYPERSNAP_NODES= bun test",
-		"test:coverage": "HYPERSNAP_NODES= bun test --coverage --coverage-reporter=text",
+		"test": "HYPERSNAP_NODES= bun --bun x vitest run",
+		"test:coverage": "HYPERSNAP_NODES= bun --bun x vitest run --coverage --coverage.reporter=text",
 		"user:flush": "bun run src/scripts/flush-users.ts"
 	},
 	"dependencies": {
@@ -23,6 +23,8 @@
 	},
 	"devDependencies": {
 		"@farcaster/core": "0.21.0",
-		"@types/bun": "^1.4.3"
+		"@types/bun": "^1.4.3",
+		"@vitest/coverage-v8": "5.1.2",
+		"vitest": "^5.1.2"
 	}
 }

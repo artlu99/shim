@@ -1,15 +1,12 @@
-import { afterAll, afterEach, describe, expect, mock, test } from "bun:test";
-import * as realRedis from "../../lib/redis";
+import { afterEach, describe, expect, vi, test } from "vitest";
 
 // In-memory redis so the cache legs never touch the real Upstash instance.
-// Same snapshot/restore pattern as user-lookup.test.ts.
-const originalRedis = {
-	default: realRedis.default,
-	Ttl: realRedis.Ttl,
-};
+// Same fake as user-lookup.test.ts. vi.mock is hoisted above every import,
+// so hub-api binds to the fake from the moment it loads; the mock lives in
+// this file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-mock.module("../../lib/redis", () => ({
+vi.mock("../../lib/redis", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -20,12 +17,8 @@ mock.module("../../lib/redis", () => ({
 			return "OK";
 		},
 	}),
-	Ttl: originalRedis.Ttl,
+	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
 }));
-
-afterAll(() => {
-	mock.module("../../lib/redis", () => originalRedis);
-});
 
 const { getFidByUsernameInEitherWorld } = await import("../../lib/hub-api");
 
@@ -178,7 +171,7 @@ describe("getFidByUsernameInEitherWorld", () => {
 			return new Response("internal error", { status: 500 });
 		});
 
-		expect(getFidByUsernameInEitherWorld("muhammedali")).rejects.toThrow(
+		await expect(getFidByUsernameInEitherWorld("muhammedali")).rejects.toThrow(
 			/name lookup outage/,
 		);
 	});

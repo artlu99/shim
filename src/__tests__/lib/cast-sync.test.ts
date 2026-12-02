@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import * as haatzGateway from "../../lib/haatz-gateway";
 
 const { syncCastsByFid, syncChannelFeed } = await import("../../lib/cast-sync");
@@ -7,8 +7,8 @@ const result = { casts: [], numNew: 0 } as Awaited<
 	ReturnType<typeof haatzGateway.getHaatzCastsByFid>
 >;
 
-let haatz: ReturnType<typeof spyOn>;
-let haatzFeed: ReturnType<typeof spyOn>;
+let haatz: ReturnType<typeof vi.spyOn>;
+let haatzFeed: ReturnType<typeof vi.spyOn>;
 
 afterEach(() => {
 	haatz?.mockRestore();
@@ -17,9 +17,12 @@ afterEach(() => {
 
 describe("syncCastsByFid", () => {
 	test("returns the Hypersnap answer", async () => {
-		haatz = spyOn(haatzGateway, "getHaatzCastsByFid").mockImplementation(
-			async () => ({ ...result, casts: [{ fid: 1 }] as any }),
-		);
+		haatz = vi
+			.spyOn(haatzGateway, "getHaatzCastsByFid")
+			.mockImplementation(async () => ({
+				...result,
+				casts: [{ fid: 1 }] as any,
+			}));
 
 		const { casts } = await syncCastsByFid(1);
 
@@ -28,9 +31,9 @@ describe("syncCastsByFid", () => {
 	});
 
 	test("a clean empty Hypersnap answer is the miss", async () => {
-		haatz = spyOn(haatzGateway, "getHaatzCastsByFid").mockImplementation(
-			async () => result,
-		);
+		haatz = vi
+			.spyOn(haatzGateway, "getHaatzCastsByFid")
+			.mockImplementation(async () => result);
 
 		const { casts } = await syncCastsByFid(1);
 
@@ -38,9 +41,9 @@ describe("syncCastsByFid", () => {
 	});
 
 	test("watermark and upsert options travel through", async () => {
-		haatz = spyOn(haatzGateway, "getHaatzCastsByFid").mockImplementation(
-			async () => result,
-		);
+		haatz = vi
+			.spyOn(haatzGateway, "getHaatzCastsByFid")
+			.mockImplementation(async () => result);
 
 		await syncCastsByFid(528, 500, 1759000000, { upsert: true });
 
@@ -50,22 +53,22 @@ describe("syncCastsByFid", () => {
 	});
 
 	test("a Hypersnap outage throws — never a silent empty world", async () => {
-		haatz = spyOn(haatzGateway, "getHaatzCastsByFid").mockImplementation(
-			async () => {
+		haatz = vi
+			.spyOn(haatzGateway, "getHaatzCastsByFid")
+			.mockImplementation(async () => {
 				throw new Error("haatz down");
-			},
-		);
+			});
 
-		expect(syncCastsByFid(1)).rejects.toThrow(
+		await expect(syncCastsByFid(1)).rejects.toThrow(
 			/cast sync outage for fid 1: haatz down/,
 		);
 	});
 
 	test("native fids use the same Hypersnap path", async () => {
 		const NATIVE_FID = 4294967296;
-		haatz = spyOn(haatzGateway, "getHaatzCastsByFid").mockImplementation(
-			async () => result,
-		);
+		haatz = vi
+			.spyOn(haatzGateway, "getHaatzCastsByFid")
+			.mockImplementation(async () => result);
 
 		const { casts } = await syncCastsByFid(NATIVE_FID);
 
@@ -81,9 +84,12 @@ describe("syncCastsByFid", () => {
 
 describe("syncChannelFeed", () => {
 	test("returns the Hypersnap answer", async () => {
-		haatzFeed = spyOn(haatzGateway, "getHaatzChannelFeed").mockImplementation(
-			async () => ({ ...result, casts: [{ fid: 1 }] as any }),
-		);
+		haatzFeed = vi
+			.spyOn(haatzGateway, "getHaatzChannelFeed")
+			.mockImplementation(async () => ({
+				...result,
+				casts: [{ fid: 1 }] as any,
+			}));
 
 		const { casts } = await syncChannelFeed(
 			"https://warpcast.com/~/channel/india",
@@ -97,9 +103,9 @@ describe("syncChannelFeed", () => {
 	});
 
 	test("a clean empty Hypersnap answer is the miss", async () => {
-		haatzFeed = spyOn(haatzGateway, "getHaatzChannelFeed").mockImplementation(
-			async () => result,
-		);
+		haatzFeed = vi
+			.spyOn(haatzGateway, "getHaatzChannelFeed")
+			.mockImplementation(async () => result);
 
 		const { casts } = await syncChannelFeed(
 			"https://warpcast.com/~/channel/india",
@@ -109,13 +115,13 @@ describe("syncChannelFeed", () => {
 	});
 
 	test("a Hypersnap outage throws — never a silent empty channel", async () => {
-		haatzFeed = spyOn(haatzGateway, "getHaatzChannelFeed").mockImplementation(
-			async () => {
+		haatzFeed = vi
+			.spyOn(haatzGateway, "getHaatzChannelFeed")
+			.mockImplementation(async () => {
 				throw new Error("haatz down");
-			},
-		);
+			});
 
-		expect(
+		await expect(
 			syncChannelFeed("https://warpcast.com/~/channel/india"),
 		).rejects.toThrow(/channel feed outage.*haatz down/s);
 	});

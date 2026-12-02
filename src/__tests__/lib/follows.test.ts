@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { getFollowingByFid } from "../../lib/hub-api";
 
 // Live hub follow counts. A cache does not make these meaningful.

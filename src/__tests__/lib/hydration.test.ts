@@ -1,33 +1,43 @@
-import {
-	afterAll,
-	beforeAll,
-	beforeEach,
-	describe,
-	expect,
-	it,
-	mock,
-	spyOn,
-} from "bun:test";
+import { afterAll, beforeEach, describe, expect, it, vi } from "vitest";
 import * as hubApi from "../../lib/hub-api";
-// Snapshot the real exports before mock.module. The namespace is a live
-// binding, so passing it back in afterAll would reinstall the mock.
-import * as realRedis from "../../lib/redis";
-
-const originalRedis = {
-	default: realRedis.default,
-	Ttl: realRedis.Ttl,
-};
-
-let getUserByFid: typeof import("../../lib/hydration").getUserByFid;
-let getSentFromBySignerKey: typeof import("../../lib/hydration").getSentFromBySignerKey;
-let hydrateText: typeof import("../../lib/hydration").hydrateText;
-let clearRememberedUsers: typeof import("../../lib/hydration").clearRememberedUsers;
-
-let failUserCacheWrites = false;
 
 // In-memory redis so getUserByFid's cache never touches the real Upstash
 // instance (mocked users must not leak into prod cache or between tests).
+// vi.mock is hoisted above every import, so hydration binds to the fake from
+// the moment it loads — bun needed the mock registered in beforeAll and the
+// import after it. The fake reads the store and the fail-writes flag at call
+// time, so the hoist costs nothing; and the mock lives in this file's own
+// module graph, so nothing restores it.
+let failUserCacheWrites = false;
 const userCacheStore = new Map<string, string>();
+
+vi.mock("../../lib/redis", async (importOriginal) => {
+	const client = {
+		get: async (key: string) => {
+			const raw = userCacheStore.get(key);
+			return raw === undefined ? null : JSON.parse(raw);
+		},
+		set: async (key: string, value: string) => {
+			if (failUserCacheWrites) {
+				throw new Error("redis: request timed out after 5000ms");
+			}
+			userCacheStore.set(key, value);
+			return "OK";
+		},
+	};
+	return {
+		default: () => client,
+		// reuse the real enum so values can't drift from it
+		Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
+	};
+});
+
+const {
+	getUserByFid,
+	getSentFromBySignerKey,
+	hydrateText,
+	clearRememberedUsers,
+} = await import("../../lib/hydration");
 
 // fixtures
 const mockFid = 123;
@@ -55,41 +65,10 @@ const mockUser2 = {
 
 // Create spies that we can configure per test. hydration goes through the
 // fork-aware wrapper now, so the direct dependency is the wrapper.
-const hubUserSpy = spyOn(hubApi, "getUserInEitherWorld");
-const primaryAddressSpy = spyOn(hubApi, "getUserPrimaryAddress");
+const hubUserSpy = vi.spyOn(hubApi, "getUserInEitherWorld");
+const primaryAddressSpy = vi.spyOn(hubApi, "getUserPrimaryAddress");
 
 describe("Hydration Functions", () => {
-	beforeAll(async () => {
-		mock.module("../../lib/redis", () => {
-			const client = {
-				get: async (key: string) => {
-					const raw = userCacheStore.get(key);
-					return raw === undefined ? null : JSON.parse(raw);
-				},
-				set: async (key: string, value: string) => {
-					if (failUserCacheWrites) {
-						throw new Error("redis: request timed out after 5000ms");
-					}
-					userCacheStore.set(key, value);
-					return "OK";
-				},
-			};
-			return {
-				default: () => client,
-				// reuse the real enum so values can't drift from it
-				Ttl: originalRedis.Ttl,
-			};
-		});
-
-		// import after mocking so hydration binds to the mocked redis
-		({
-			getUserByFid,
-			getSentFromBySignerKey,
-			hydrateText,
-			clearRememberedUsers,
-		} = await import("../../lib/hydration"));
-	});
-
 	beforeEach(() => {
 		userCacheStore.clear();
 		clearRememberedUsers();
@@ -103,7 +82,6 @@ describe("Hydration Functions", () => {
 	});
 
 	afterAll(() => {
-		mock.module("../../lib/redis", () => originalRedis);
 		hubUserSpy.mockRestore();
 		primaryAddressSpy.mockRestore();
 	});

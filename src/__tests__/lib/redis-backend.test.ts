@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 import { RedisError } from "../../lib/redis";
 import { memoryRedis, redisMock } from "../helpers/redis-mock";
 

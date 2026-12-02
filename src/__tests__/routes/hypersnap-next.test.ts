@@ -1,4 +1,4 @@
-import { describe, expect, it, spyOn } from "bun:test";
+import { describe, expect, it, vi } from "vitest";
 import { Elysia } from "elysia";
 import {
 	hypersnapClientPool,
@@ -76,8 +76,8 @@ describe("GET /hypersnap/next", () => {
 	});
 
 	it("never turns the pools' rotation — the cursor is the endpoint's own", async () => {
-		const clientLease = spyOn(hypersnapClientPool, "lease");
-		const gatewayLease = spyOn(hypersnapGatewayPool, "lease");
+		const clientLease = vi.spyOn(hypersnapClientPool, "lease");
+		const gatewayLease = vi.spyOn(hypersnapGatewayPool, "lease");
 		const app = createHypersnapNext(["https://a", "https://b"]);
 		for (let i = 0; i < 4; i++) await get(app);
 		expect(clientLease).not.toHaveBeenCalled();

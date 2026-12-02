@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import { Elysia } from "elysia";
 import * as hubApi from "../../lib/hub-api";
 import * as hydration from "../../lib/hydration";
@@ -12,12 +12,10 @@ import { socialContract } from "../../routes/social-contract";
 // and serve a different fid's data) — and native fids travel the full
 // route exactly.
 
-// spyOn, not mock.module: bun's module registry is global across test
-// files, so re-registering lib modules here (even to restore) re-evaluates
-// the graph and breaks other files' wiring. And each test's spy must be
-// mockRestore()d — mockReset leaves a dead wrapper in the shared namespace
-// export, which is exactly how hydration.test.ts wiped out the one time
-// this file used it. Same discipline as cast-sync.test.ts.
+// Spies, not vi.mock: each test stubs the legs it needs and the next test
+// needs the real ones back, and a vi.mock is hoisted and file-wide. Every
+// spy is mockRestore()d in afterEach so no stub outlives its test. Same
+// discipline as cast-sync.test.ts.
 const NATIVE_FID = 4294967296;
 
 const nativeUser = {
@@ -31,10 +29,10 @@ const nativeUser = {
 	primaryAddress: null,
 };
 
-let usernameSpy: ReturnType<typeof spyOn> | undefined;
-let userSpy: ReturnType<typeof spyOn> | undefined;
-let signedSpy: ReturnType<typeof spyOn> | undefined;
-let nameSpy: ReturnType<typeof spyOn> | undefined;
+let usernameSpy: ReturnType<typeof vi.spyOn> | undefined;
+let userSpy: ReturnType<typeof vi.spyOn> | undefined;
+let signedSpy: ReturnType<typeof vi.spyOn> | undefined;
+let nameSpy: ReturnType<typeof vi.spyOn> | undefined;
 
 afterEach(() => {
 	// only the spies this file's tests actually stubbed exist — a restoring
@@ -54,25 +52,24 @@ const stubLegs = (legs: {
 	getFidByUsernameInEitherWorld?: (username: string) => Promise<unknown>;
 }) => {
 	if (legs.getUsernameByFid) {
-		usernameSpy = spyOn(hubApi, "getUsernameByFid").mockImplementation(
-			legs.getUsernameByFid as any,
-		);
+		usernameSpy = vi
+			.spyOn(hubApi, "getUsernameByFid")
+			.mockImplementation(legs.getUsernameByFid as any);
 	}
 	if (legs.getUserByFid) {
-		userSpy = spyOn(hydration, "getUserByFid").mockImplementation(
-			legs.getUserByFid as any,
-		);
+		userSpy = vi
+			.spyOn(hydration, "getUserByFid")
+			.mockImplementation(legs.getUserByFid as any);
 	}
 	if (legs.hasFidSignedSocialContract) {
-		signedSpy = spyOn(
-			socialContractLib,
-			"hasFidSignedSocialContract",
-		).mockImplementation(legs.hasFidSignedSocialContract as any);
+		signedSpy = vi
+			.spyOn(socialContractLib, "hasFidSignedSocialContract")
+			.mockImplementation(legs.hasFidSignedSocialContract as any);
 	}
 	if (legs.getFidByUsernameInEitherWorld) {
-		nameSpy = spyOn(hubApi, "getFidByUsernameInEitherWorld").mockImplementation(
-			legs.getFidByUsernameInEitherWorld as any,
-		);
+		nameSpy = vi
+			.spyOn(hubApi, "getFidByUsernameInEitherWorld")
+			.mockImplementation(legs.getFidByUsernameInEitherWorld as any);
 	}
 };
 

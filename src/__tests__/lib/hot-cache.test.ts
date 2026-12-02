@@ -1,4 +1,4 @@
-import { describe, expect, test } from "bun:test";
+import { describe, expect, test } from "vitest";
 import { HotCache } from "../../lib/hot-cache";
 
 // injected clock — deterministic TTL tests without fake timers

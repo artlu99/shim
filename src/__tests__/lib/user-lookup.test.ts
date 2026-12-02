@@ -1,27 +1,15 @@
-import {
-	afterAll,
-	afterEach,
-	describe,
-	expect,
-	mock,
-	spyOn,
-	test,
-} from "bun:test";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import { hypersnapGatewayPool } from "../../lib/hypersnap-nodes";
-import * as realRedis from "../../lib/redis";
 
 // In-memory redis so the cache legs never touch the real Upstash instance —
 // crackle's cachedFetcherGet does not catch a failed cache READ, so without
 // this the whole crackle leg dies before fetching in test environments.
-// Same snapshot/restore pattern as hydration.test.ts (mock.module patches
-// the global registry and would otherwise leak into other test files).
-const originalRedis = {
-	default: realRedis.default,
-	Ttl: realRedis.Ttl,
-};
+// Same fake as hydration.test.ts. vi.mock is hoisted above every import, so
+// hub-api binds to the fake from the moment it loads; the mock lives in this
+// file's own module graph, so nothing restores it.
 const cacheStore = new Map<string, string>();
 
-mock.module("../../lib/redis", () => ({
+vi.mock("../../lib/redis", async (importOriginal) => ({
 	default: () => ({
 		get: async (key: string) => {
 			const raw = cacheStore.get(key);
@@ -33,12 +21,8 @@ mock.module("../../lib/redis", () => ({
 		},
 	}),
 	// reuse the real enum so values can't drift from it
-	Ttl: originalRedis.Ttl,
+	Ttl: (await importOriginal<typeof import("../../lib/redis")>()).Ttl,
 }));
-
-afterAll(() => {
-	mock.module("../../lib/redis", () => originalRedis);
-});
 
 const { getHaatzUserByFid, getUserInEitherWorld, getUserPrimaryAddress } =
 	await import("../../lib/hub-api");
@@ -139,7 +123,7 @@ describe("getHaatzUserByFid", () => {
 	test("throws on a non-ok answer — an outage, never an empty world", async () => {
 		stubFetch(() => new Response("internal error", { status: 500 }));
 
-		expect(getHaatzUserByFid(2)).rejects.toThrow(/\[500\]/);
+		await expect(getHaatzUserByFid(2)).rejects.toThrow(/\[500\]/);
 	});
 
 	// One call, one node: the proofs and user-data reads are independent
@@ -151,7 +135,7 @@ describe("getHaatzUserByFid", () => {
 			url.includes("userNameProofsByFid") ? HAATZ_PROOFS : HAATZ_USER_DATA,
 		);
 		// a plain spy: the calls still travel to the stubbed fetch
-		const poolFetchSpy = spyOn(hypersnapGatewayPool, "fetch");
+		const poolFetchSpy = vi.spyOn(hypersnapGatewayPool, "fetch");
 
 		try {
 			expect(await getHaatzUserByFid(2)).toBeDefined();

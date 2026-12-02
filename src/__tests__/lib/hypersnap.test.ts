@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterEach, describe, expect, test } from "vitest";
 import { hypersnapClientPool } from "../../lib/hypersnap-nodes";
 import {
 	getHypersnapCastByFidAndHash,
@@ -253,7 +253,7 @@ describe("getHypersnapCastByHash", () => {
 				{ status: 200 },
 			),
 		);
-		expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow(
+		await expect(getHypersnapCastByHash(HASH as `0x${string}`)).rejects.toThrow(
 			/different cast/,
 		);
 	});

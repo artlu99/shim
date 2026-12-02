@@ -1,4 +1,4 @@
-import { describe, expect, it } from "bun:test";
+import { describe, expect, it } from "vitest";
 import { collectPagedMessages } from "../../lib/paging";
 
 type PageRequest = { pageToken?: Uint8Array; pageSize: number };

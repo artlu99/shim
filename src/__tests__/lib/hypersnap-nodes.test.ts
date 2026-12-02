@@ -1,4 +1,6 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import {
 	createHypersnapNodePool,
 	gatewayFetch,
@@ -52,7 +54,7 @@ const refused = () => {
 // a failover is logged; keep it out of the test output except in the
 // test that asserts on it
 const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
-	const log = spyOn(console, "error").mockImplementation(() => {});
+	const log = vi.spyOn(console, "error").mockImplementation(() => {});
 	try {
 		return await run();
 	} finally {
@@ -63,7 +65,11 @@ const quietly = async <T>(run: () => Promise<T>): Promise<T> => {
 // The configured pools are built from the environment once, at module
 // load — and this module is already loaded in the test process. Probe
 // them the honest way: a child bun with exactly the variables under test.
-const POOL_MODULE = `${import.meta.dir}/../../lib/hypersnap-nodes.ts`;
+// import.meta.dir is Bun-only; the URL resolves to the same directory on
+// any runtime
+const POOL_MODULE = fileURLToPath(
+	new URL("../../lib/hypersnap-nodes.ts", import.meta.url),
+);
 const poolsIn = (env: Record<string, string>) => {
 	const childEnv: Record<string, string> = {};
 	for (const [key, value] of Object.entries(process.env)) {
@@ -75,16 +81,17 @@ const poolsIn = (env: Record<string, string>) => {
 	childEnv.HYPERSNAP_API_ENDPOINT = "";
 	childEnv.HAATZ_GATEWAY_ENDPOINT = "";
 	Object.assign(childEnv, env);
-	const proc = Bun.spawnSync(
+	const proc = spawnSync(
+		process.execPath,
 		[
-			process.execPath,
 			"-e",
 			`const m = await import(${JSON.stringify(POOL_MODULE)}); console.log(JSON.stringify({ client: m.hypersnapClientPool.nodes, gateway: m.hypersnapGatewayPool.nodes }));`,
 		],
-		{ env: childEnv, stdout: "pipe", stderr: "pipe" },
+		{ env: childEnv, stdio: "pipe" },
 	);
 	const stderr = proc.stderr.toString();
-	if (!proc.success) throw new Error(`pool probe failed: ${stderr}`);
+	// spawnSync reports the exit code itself: null when a signal ended it
+	if (proc.status !== 0) throw new Error(`pool probe failed: ${stderr}`);
 	return {
 		...(JSON.parse(proc.stdout.toString()) as {
 			client: string[];
@@ -361,7 +368,7 @@ describe("createHypersnapNodePool: failover", () => {
 
 	test("a node's userinfo credentials never reach the log or the thrown failure", async () => {
 		// not `quietly`: its own console spy would detach this one
-		const log = spyOn(console, "error").mockImplementation(() => {});
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		try {
 			const secret = "https://ops:hunter2@secret.example";
 			stubFetch((attempt) => (isNode(attempt, secret) ? refused() : ok()));
@@ -428,7 +435,7 @@ describe("createHypersnapNodePool: failover", () => {
 	});
 
 	test("moving on is logged with the node that failed; a lone node has nowhere to move and stays quiet", async () => {
-		const log = spyOn(console, "error").mockImplementation(() => {});
+		const log = vi.spyOn(console, "error").mockImplementation(() => {});
 		try {
 			const pool = createHypersnapNodePool(TEN);
 			stubFetch((attempt) =>

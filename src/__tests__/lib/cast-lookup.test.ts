@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from "bun:test";
+import { afterEach, describe, expect, vi, test } from "vitest";
 import * as hypersnap from "../../lib/hypersnap";
 
 const { getCastInEitherWorld } = await import("../../lib/cast-lookup");
@@ -21,7 +21,7 @@ const cast = (fid: number) => ({
 
 const originalFetch = globalThis.fetch;
 
-let hypersnapCast: ReturnType<typeof spyOn>;
+let hypersnapCast: ReturnType<typeof vi.spyOn>;
 
 afterEach(() => {
 	hypersnapCast?.mockRestore();
@@ -30,10 +30,9 @@ afterEach(() => {
 
 type Answer = () => Promise<ReturnType<typeof cast> | undefined>;
 const stubHypersnap = (answer: Answer) => {
-	hypersnapCast = spyOn(
-		hypersnap,
-		"getHypersnapCastByFidAndHash",
-	).mockImplementation(answer);
+	hypersnapCast = vi
+		.spyOn(hypersnap, "getHypersnapCastByFidAndHash")
+		.mockImplementation(answer);
 };
 
 describe("getCastInEitherWorld", () => {
@@ -59,7 +58,7 @@ describe("getCastInEitherWorld", () => {
 			throw new Error("hypersnap down");
 		});
 
-		expect(getCastInEitherWorld(1, HASH)).rejects.toThrow(
+		await expect(getCastInEitherWorld(1, HASH)).rejects.toThrow(
 			/cast lookup outage: hypersnap down/,
 		);
 	});
