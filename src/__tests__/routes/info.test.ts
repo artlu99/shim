@@ -62,7 +62,7 @@ describe("/info", () => {
 			};
 		};
 
-		expect(body.version).toBe("3.0.0");
+		expect(body.version).toBe("4.0.0");
 		expect(body.gitSha).toBe("abc1234");
 		expect(Number.isNaN(Date.parse(body.startedAt))).toBe(false);
 		expect(body.resources.rssBytes).toBeGreaterThan(0);
