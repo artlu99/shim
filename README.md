@@ -105,7 +105,7 @@ Point an existing remotely-managed cloudflared public hostname at `http://127.0.
 A new volume starts empty. `VACUUM INTO` is consistent while the app is running; a plain copy of a live WAL database is not.
 
 ```bash
-docker compose exec app bun -e 'const {Database}=require("bun:sqlite"); new Database(process.env.SQLITE_PATH).exec("VACUUM INTO \'/app/data/backup.sqlite\'")'
+docker compose exec app bun -e 'const {DatabaseSync}=require("node:sqlite"); new DatabaseSync(process.env.SQLITE_PATH).exec("VACUUM INTO \'/app/data/backup.sqlite\'")'
 ```
 
 Copy `backup.sqlite` onto the new volume as `shim.sqlite`. Or leave the file empty and `POST /refresh` for the fids you care about. That path is capped per fid and will not reproduce the full historical corpus.

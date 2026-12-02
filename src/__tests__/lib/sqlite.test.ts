@@ -1,4 +1,4 @@
-import { Database } from "bun:sqlite";
+import { DatabaseSync } from "node:sqlite";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,21 +83,21 @@ describe("sqlite store", () => {
 		});
 
 		it("an out-of-band deletion drifts liveCasts — documented, accepted", async () => {
-			const side = new Database(dbPath);
-			side.run("UPDATE casts SET deleted_at = ? WHERE hash = ?", [
+			const side = new DatabaseSync(dbPath);
+			side.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?").run(
 				ts(99),
 				hash(99),
-			]);
+			);
 			side.close();
 
 			const counts = await getInfoCounts();
 			expect(counts.casts).toBe(counts.liveCasts); // the drift itself
 
 			// restore — later tests assert exact totals
-			const restore = new Database(dbPath);
-			restore.run("UPDATE casts SET deleted_at = NULL WHERE hash = ?", [
-				hash(99),
-			]);
+			const restore = new DatabaseSync(dbPath);
+			restore
+				.prepare("UPDATE casts SET deleted_at = NULL WHERE hash = ?")
+				.run(hash(99));
 			restore.close();
 		});
 
@@ -111,15 +111,16 @@ describe("sqlite store", () => {
 			try {
 				await getInfoCounts(); // open the store so the DDL (and the timestamp index) exist
 
-				const side = new Database(samplePath);
+				const side = new DatabaseSync(samplePath);
 				const insert = side.prepare(
 					"INSERT INTO casts (hash, fid, timestamp) VALUES (?, ?, ?)",
 				);
-				const write = side.transaction(
-					(rows: Array<[string, number, string]>) => {
-						for (const row of rows) insert.run(...row);
-					},
-				);
+				// node:sqlite has no Database.transaction() helper
+				const write = (rows: Array<[string, number, string]>) => {
+					side.exec("BEGIN");
+					for (const row of rows) insert.run(...row);
+					side.exec("COMMIT");
+				};
 				// 50k newest-by-timestamp casts spread across 10 authors, then a
 				// later backfill of one author whose casts are older. Rowid order
 				// would report that one author; timestamp order keeps the 10.
@@ -139,7 +140,7 @@ describe("sqlite store", () => {
 				);
 				side.close();
 
-				const plan = new Database(samplePath);
+				const plan = new DatabaseSync(samplePath);
 				const steps = plan
 					.prepare(
 						`EXPLAIN QUERY PLAN
@@ -191,11 +192,11 @@ describe("sqlite store", () => {
 			// nothing in app code writes deleted_at; refresh just never re-ups
 			// deleted casts — simulate hub-side deletion through a second
 			// connection the way an out-of-band cleanup would
-			const side = new Database(dbPath);
-			side.run("UPDATE casts SET deleted_at = ? WHERE hash = ?", [
+			const side = new DatabaseSync(dbPath);
+			side.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?").run(
 				ts(6),
 				hash(6),
-			]);
+			);
 			side.close();
 
 			expect(await getCastByHash(hash(6))).toBeUndefined();
@@ -292,12 +293,12 @@ describe("sqlite store", () => {
 				mkdtempSync(join(tmpdir(), "shim-legacy-")),
 				"legacy.sqlite",
 			);
-			const legacy = new Database(legacyPath);
-			legacy.run(
+			const legacy = new DatabaseSync(legacyPath);
+			legacy.exec(
 				"CREATE TABLE IF NOT EXISTS follows (" +
 					"fid INTEGER NOT NULL, target INTEGER NOT NULL, PRIMARY KEY (fid, target))",
 			);
-			legacy.run("INSERT INTO follows VALUES (1, 2)");
+			legacy.exec("INSERT INTO follows VALUES (1, 2)");
 			legacy.close();
 
 			// reopening through the store runs the DDL, which drops the table
@@ -306,7 +307,7 @@ describe("sqlite store", () => {
 			const counts = await getInfoCounts();
 			expect(counts.casts).toBe(0);
 
-			const side = new Database(legacyPath);
+			const side = new DatabaseSync(legacyPath);
 			const tables = side
 				.prepare("SELECT name FROM sqlite_master WHERE type = 'table'")
 				.all() as { name: string }[];

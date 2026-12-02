@@ -1,6 +1,6 @@
-import { Database as SqliteDatabase, type SQLQueryBindings } from "bun:sqlite";
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
+import { DatabaseSync, type SQLInputValue } from "node:sqlite";
 import {
 	Kysely,
 	SqliteAdapter,
@@ -19,7 +19,9 @@ import type { Cast } from "../types";
 import { pluralize } from "./util";
 
 /*
-	SQLite (bun:sqlite) store for casts.
+	SQLite (node:sqlite) store for casts. node:sqlite runs on Bun and Node
+	alike: same DatabaseSync/StatementSync surface, same SQLite 3.54 engine,
+	one store file that opens under either runtime.
 
 	- DDL below is applied automatically on first open. It also migrates:
 	  the legacy follows table is dropped on open (nothing has read or
@@ -66,11 +68,16 @@ export interface Database {
 	};
 }
 
-const openSqlite = (path: string): SqliteDatabase => {
+const openSqlite = (path: string): DatabaseSync => {
 	if (path !== ":memory:") {
 		mkdirSync(dirname(path), { recursive: true });
 	}
-	const sqlite = new SqliteDatabase(path);
+	// bun:sqlite opened with foreign_keys=OFF; node:sqlite defaults to ON.
+	// No table here declares a foreign key, so either is correct today —
+	// pinned so the move changes nothing else about the engine's defaults.
+	const sqlite = new DatabaseSync(path, {
+		enableForeignKeyConstraints: false,
+	});
 	sqlite.exec("PRAGMA journal_mode = WAL");
 	sqlite.exec("PRAGMA synchronous = NORMAL");
 	sqlite.exec("PRAGMA busy_timeout = 5000");
@@ -80,10 +87,13 @@ const openSqlite = (path: string): SqliteDatabase => {
 	return sqlite;
 };
 
-// one connection for the whole process: queries serialize through bun:sqlite's
-// synchronous API, same as they would queue on PGlite or a pg pool of 1
+// one connection for the whole process: queries serialize through node:sqlite's
+// synchronous API, same as they would queue on PGlite or a pg pool of 1.
+// prepare() runs per query (no statement cache). Measured on Bun 1.4.5, that
+// adds ~5-15 µs to a point lookup and ~220 µs to the 500-row upsert, the
+// same as bun:sqlite (node:sqlite does not recompile slower).
 class SingleConnectionDriver implements Driver {
-	constructor(private readonly sqlite: SqliteDatabase) {}
+	constructor(private readonly sqlite: DatabaseSync) {}
 
 	async init() {}
 	async acquireConnection(): Promise<DatabaseConnection> {
@@ -92,18 +102,26 @@ class SingleConnectionDriver implements Driver {
 			query: CompiledQuery,
 		): Promise<QueryResult<R>> => {
 			const statement = sqlite.prepare(query.sql);
-			const parameters = query.parameters as SQLQueryBindings[];
+			const parameters = query.parameters as SQLInputValue[];
 			// SELECT/WITH/VALUES and any ...RETURNING produce rows; the rest
 			// of this module's generated SQL is INSERT/DELETE without RETURNING
 			const reads =
 				/^\s*(select|values|with)\b/i.test(query.sql) ||
 				/\breturning\b/i.test(query.sql);
-			if (reads) {
-				const rows = statement.all(...parameters) as R[];
-				return { rows };
+			try {
+				if (reads) {
+					const rows = statement.all(...parameters) as R[];
+					return { rows };
+				}
+				const { changes } = statement.run(...parameters);
+				return { rows: [], numAffectedRows: BigInt(changes) };
+			} finally {
+				// Finalize the per-query statement. Node's node:sqlite keeps an
+				// unclosed statement until GC, and prepare-per-query without this
+				// grew RSS 52 -> ~240 MB over 600k queries on Node 26.13; Bun's
+				// node:sqlite has no close() and collects them on its own.
+				(statement as { close?: () => void }).close?.();
 			}
-			const { changes } = statement.run(...parameters);
-			return { rows: [], numAffectedRows: BigInt(changes) };
 		};
 		return {
 			executeQuery: runQuery,
@@ -127,7 +145,7 @@ class SingleConnectionDriver implements Driver {
 	}
 }
 
-const bunSqliteDialect = (sqlite: SqliteDatabase): Dialect => ({
+const sqliteDialect = (sqlite: DatabaseSync): Dialect => ({
 	createAdapter: () => new SqliteAdapter(),
 	createDriver: () => new SingleConnectionDriver(sqlite),
 	createIntrospector: (kysely: Kysely<any>) => new SqliteIntrospector(kysely),
@@ -135,7 +153,7 @@ const bunSqliteDialect = (sqlite: SqliteDatabase): Dialect => ({
 });
 
 export const createSqliteKysely = (path: string): Kysely<Database> =>
-	new Kysely<Database>({ dialect: bunSqliteDialect(openSqlite(path)) });
+	new Kysely<Database>({ dialect: sqliteDialect(openSqlite(path)) });
 
 let dbInstance: Kysely<Database> | null = null;
 
