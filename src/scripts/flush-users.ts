@@ -34,3 +34,7 @@ if (keys.length === 0) {
 		`flushed ${removed}/${keys.length} keys (${userKeys.length} user:*, ${feedKeys.length} channelFeed:*)`,
 	);
 }
+
+// The client's socket keeps the event loop alive; without this the process
+// sits here forever after printing its summary.
+client.close();

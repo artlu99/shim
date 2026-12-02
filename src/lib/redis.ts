@@ -1,5 +1,5 @@
-import { RedisClient } from "bun";
 import invariant from "tiny-invariant";
+import { createClient, type RedisClientType } from "redis";
 import { HotCache } from "./hot-cache";
 
 export enum Ttl {
@@ -41,6 +41,11 @@ export const HOT_MAX_ENTRIES = 512;
 export const HOT_MAX_WIRE_BYTES = 32_768;
 
 const REDIS_CONNECTION_TIMEOUT_MS = 5_000;
+// Upper bound on one cache leg on a socket that accepted the command and
+// never answered. Bun's client bounded only the connection phase, so a
+// refused port left every leg hanging for its full reconnection run
+// (measured: 33.5 s, then a dead client).
+const REDIS_COMMAND_TIMEOUT_MS = 5_000;
 
 export type RedisBackend = {
 	get<T>(key: string): Promise<T | null>;
@@ -97,19 +102,80 @@ const wrapRedisError = (error: unknown): never => {
 	throw new RedisError(message);
 };
 
-export class BunRedisBackend implements RedisBackend {
-	private readonly client: RedisClient;
+// node-redis behind the RedisBackend surface: runs on Bun and Node. The
+// options carry the cache contract (redis-contract.test.ts pins it): a leg
+// fails within ~5 s whether Redis refuses the connection, accepts and stays
+// silent, or drops mid-command; nothing queues forever; and the client
+// reconnects on its own, so the cache comes back when Redis does.
+//
+// Deliberately no socket.socketTimeout: on node-redis 6.4.0 it closes the
+// client for good when a healthy connection sits idle (measured: a 5 s idle
+// socket answers every later command "The client is closed"). The per-command
+// deadline below bounds a silent server instead, and the reconnect strategy
+// covers a server that drops.
+export class NodeRedisBackend implements RedisBackend {
+	private readonly client: RedisClientType;
+	// the same connection, with the command deadline every leg runs under
+	private readonly commands: RedisClientType;
+	// resolves once the client has been ready the first time, or after the
+	// connect window; awaited before every command so only the initial
+	// connect ever makes a caller wait
+	private readonly firstReady: Promise<void>;
 
 	constructor(url: string) {
-		this.client = new RedisClient(url, {
-			connectionTimeout: REDIS_CONNECTION_TIMEOUT_MS,
+		this.client = createClient({
+			url,
+			socket: {
+				connectTimeout: REDIS_CONNECTION_TIMEOUT_MS,
+				reconnectStrategy: (retries) => Math.min(retries * 50, 1_000),
+			},
+			// While disconnected, fail now instead of parking the leg in the
+			// offline queue until Redis returns.
+			disableOfflineQueue: true,
 		});
+		this.commands = this.client.withCommandOptions({
+			timeout: REDIS_COMMAND_TIMEOUT_MS,
+			// a command already on the wire gets rejected too, instead of
+			// waiting forever on a reply that may never come
+			rejectInFlight: true,
+		});
+		// The initial connect is the one wait worth having: a script's first
+		// call, or the first cache leg after boot, would otherwise fail inside
+		// the ~ms handshake window. Bounded by the connect timeout.
+		this.firstReady = new Promise<void>((resolve) => {
+			const giveUp = setTimeout(resolve, REDIS_CONNECTION_TIMEOUT_MS);
+			giveUp.unref?.();
+			this.client.once("ready", () => {
+				clearTimeout(giveUp);
+				resolve();
+			});
+		});
+		// node-redis is an EventEmitter: an 'error' with no listener would take
+		// the process down, and an idle client emits one per failed reconnect
+		// during an outage. The detail of each failure reaches the call site
+		// through the rejected command, so only log the transitions.
+		let down = false;
+		this.client.on("error", (error: Error) => {
+			if (!down) {
+				down = true;
+				console.error("redis: connection error:", error.message);
+			}
+		});
+		this.client.on("ready", () => {
+			if (down) {
+				down = false;
+				console.log("redis: connection restored");
+			}
+		});
+		// Reconnection is the client's own loop; the promise only settles when
+		// the client is ready or torn down, and a torn-down client rejects it.
+		void this.client.connect().catch(() => {});
 	}
 
 	async get<T>(key: string): Promise<T | null> {
 		try {
-			const result = await this.client.get(key);
-			return deserialize<T>(result);
+			await this.firstReady;
+			return deserialize<T>(await this.commands.get(key));
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -125,23 +191,28 @@ export class BunRedisBackend implements RedisBackend {
 			throw new RedisError(`SET option "${unsupported}" is not supported`);
 		}
 		const serialized = serialize(value);
+		// SET's reply type also admits a blob (for GET); these options never
+		// ask for one, so "OK" | null is the whole truth here.
+		const reply = async (options?: object): Promise<"OK" | null> =>
+			(await this.commands.set(key, serialized, options)) as "OK" | null;
 		try {
+			await this.firstReady;
 			if (opts?.ex !== undefined) {
-				return await this.client.set(key, serialized, "EX", opts.ex);
+				return await reply({ expiration: { type: "EX", value: opts.ex } });
 			}
 			if (opts?.px !== undefined) {
-				return await this.client.set(key, serialized, "PX", opts.px);
+				return await reply({ expiration: { type: "PX", value: opts.px } });
 			}
 			if (opts?.exat !== undefined) {
-				return await this.client.set(key, serialized, "EXAT", opts.exat);
+				return await reply({ expiration: { type: "EXAT", value: opts.exat } });
 			}
 			if (opts?.pxat !== undefined) {
-				return await this.client.set(key, serialized, "PXAT", opts.pxat);
+				return await reply({ expiration: { type: "PXAT", value: opts.pxat } });
 			}
 			if (opts?.keepTtl) {
-				return await this.client.set(key, serialized, "KEEPTTL");
+				return await reply({ expiration: "KEEPTTL" });
 			}
-			return await this.client.set(key, serialized);
+			return await reply();
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -152,7 +223,8 @@ export class BunRedisBackend implements RedisBackend {
 			return 0;
 		}
 		try {
-			return await this.client.del(...keys);
+			await this.firstReady;
+			return await this.commands.del(keys);
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -164,7 +236,8 @@ export class BunRedisBackend implements RedisBackend {
 		increment: number,
 	): Promise<number> {
 		try {
-			return await this.client.hincrby(key, field, increment);
+			await this.firstReady;
+			return await this.commands.hIncrBy(key, field, increment);
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -172,7 +245,8 @@ export class BunRedisBackend implements RedisBackend {
 
 	async sadd(key: string, ...members: (string | number)[]): Promise<number> {
 		try {
-			return await this.client.sadd(key, ...members.map(String));
+			await this.firstReady;
+			return await this.commands.sAdd(key, members.map(String));
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -180,7 +254,8 @@ export class BunRedisBackend implements RedisBackend {
 
 	async smembers(key: string): Promise<string[]> {
 		try {
-			return await this.client.smembers(key);
+			await this.firstReady;
+			return await this.commands.sMembers(key);
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -188,7 +263,8 @@ export class BunRedisBackend implements RedisBackend {
 
 	async srem(key: string, ...members: (string | number)[]): Promise<number> {
 		try {
-			return await this.client.srem(key, ...members.map(String));
+			await this.firstReady;
+			return await this.commands.sRem(key, members.map(String));
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -196,7 +272,8 @@ export class BunRedisBackend implements RedisBackend {
 
 	async keys(pattern = "*"): Promise<string[]> {
 		try {
-			return await this.client.keys(pattern);
+			await this.firstReady;
+			return await this.commands.keys(pattern);
 		} catch (error) {
 			return wrapRedisError(error);
 		}
@@ -208,27 +285,22 @@ export class BunRedisBackend implements RedisBackend {
 		pattern?: string,
 	): Promise<[string, string[]]> {
 		try {
-			const args = [cursor, "COUNT", String(count)];
-			if (pattern !== undefined) {
-				args.splice(1, 0, "MATCH", pattern);
-			}
-			const result = await this.client.send("SCAN", args);
-			if (
-				!Array.isArray(result) ||
-				result.length !== 2 ||
-				typeof result[0] !== "string" ||
-				!Array.isArray(result[1])
-			) {
+			await this.firstReady;
+			const result = await this.commands.scan(cursor, {
+				...(pattern === undefined ? {} : { MATCH: pattern }),
+				COUNT: count,
+			});
+			if (typeof result?.cursor !== "string" || !Array.isArray(result.keys)) {
 				throw new RedisError("SCAN returned an unexpected shape");
 			}
-			return [result[0], result[1].map(String)];
+			return [result.cursor, result.keys.map(String)];
 		} catch (error) {
 			return wrapRedisError(error);
 		}
 	}
 
 	close(): void {
-		this.client.close();
+		this.client.destroy();
 	}
 }
 
@@ -398,6 +470,9 @@ const withHotCache = (client: RedisBackend) => {
 		keys: (pattern?: string) => client.keys(pattern),
 		scanKeys: (cursor: string, count: number, pattern?: string) =>
 			client.scanKeys(cursor, count, pattern),
+		// The socket keeps the event loop alive: one-shot scripts (flush-users)
+		// call this once they are done, or the process never exits.
+		close: () => client.close?.(),
 	};
 };
 
@@ -423,7 +498,7 @@ const redis = () => {
 		} else {
 			invariant(process.env.REDIS_URL, "REDIS_URL is not set");
 			redisInstance = withHotCache(
-				new BunRedisBackend(process.env.REDIS_URL ?? ""),
+				new NodeRedisBackend(process.env.REDIS_URL ?? ""),
 			);
 		}
 	}

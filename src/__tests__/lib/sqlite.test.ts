@@ -84,10 +84,9 @@ describe("sqlite store", () => {
 
 		it("an out-of-band deletion drifts liveCasts — documented, accepted", async () => {
 			const side = new DatabaseSync(dbPath);
-			side.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?").run(
-				ts(99),
-				hash(99),
-			);
+			side
+				.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?")
+				.run(ts(99), hash(99));
 			side.close();
 
 			const counts = await getInfoCounts();
@@ -193,10 +192,9 @@ describe("sqlite store", () => {
 			// deleted casts — simulate hub-side deletion through a second
 			// connection the way an out-of-band cleanup would
 			const side = new DatabaseSync(dbPath);
-			side.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?").run(
-				ts(6),
-				hash(6),
-			);
+			side
+				.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?")
+				.run(ts(6), hash(6));
 			side.close();
 
 			expect(await getCastByHash(hash(6))).toBeUndefined();

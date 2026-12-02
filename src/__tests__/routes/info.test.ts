@@ -38,10 +38,9 @@ describe("/info", () => {
 	it("reports version, resources, and database counts", async () => {
 		await upsertCasts([cast(1, 7), cast(2, 8)]);
 		const side = new DatabaseSync(dbPath);
-		side.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?").run(
-			"1700000002",
-			hash(2),
-		);
+		side
+			.prepare("UPDATE casts SET deleted_at = ? WHERE hash = ?")
+			.run("1700000002", hash(2));
 		side.close();
 
 		const res = await new Elysia()

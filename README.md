@@ -1,6 +1,6 @@
 # shim
 
-The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) and [Elysia](https://elysiajs.com/), stores casts in SQLite, and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over Bun's native RESP client. Production is Docker Compose on a Debian VPS.
+The Shim API is a thin Farcaster read layer. It runs on [Bun](https://bun.sh/) and [Elysia](https://elysiajs.com/), stores casts in SQLite (`node:sqlite`), and caches its own network calls through a sibling Redis (`redis:7.2-alpine`) over node-redis. Production is Docker Compose on a Debian VPS.
 
 On a Debian VPS, ensure git and rootless Docker Engine + Compose plugin are set up. Then as the deploy user (not root):
 
