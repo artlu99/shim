@@ -30,5 +30,10 @@ export default defineConfig({
 		pool: "forks",
 		isolate: true,
 		env: envTest,
+		// Node 26 cold start is ~5-8 s on a loaded box; several tests spawn a
+		// child `node` importing the module. vitest's default 5 s excused
+		// flakes. Assertions are unchanged; individual tests that need a
+		// tighter contract set their own timeout (e.g. redis-contract).
+		testTimeout: 20_000,
 	},
 });
